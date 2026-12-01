@@ -20,7 +20,8 @@ function makeQueue(dir) {
   fs.writeFileSync(path.join(dir, "voll", "clip.mp4"), "MP4-NUTZLAST");
   fs.writeFileSync(path.join(dir, "voll", "episode.json"), JSON.stringify({
     schemaVersion: 1, slug: "voll", status: "bereit", releasedAt: null, releasedBy: null,
-    caption: "Testcaption", hashtags: ["#a", "#b"],
+    captions: { tiktok: "Testcaption", youtube: "Testcaption", instagram: "Testcaption" },
+    hashtags: { tiktok: ["#a", "#b"], youtube: ["#a", "#b"], instagram: ["#a", "#b"] },
     source: { seed: "s1", exerciseCount: 1, exerciseIndex: 0, shownPrompt: "Wie viel ist das?" },
     technical: { durationSeconds: 16, frameCount: 480, fps: 30, stage: { width: 1080, height: 1920 },
       codecs: { video: "h264", pixFmt: "yuv420p", audio: false }, verified: true },
@@ -31,7 +32,8 @@ function makeQueue(dir) {
   fs.mkdirSync(path.join(dir, "kaputt"), { recursive: true });
   fs.writeFileSync(path.join(dir, "kaputt", "episode.json"), JSON.stringify({
     schemaVersion: 1, slug: "kaputt", status: "unvollstaendig", releasedAt: null, releasedBy: null,
-    caption: "x", hashtags: [], source: { seed: "s2", exerciseCount: 1 },
+    captions: { tiktok: "x", youtube: "x", instagram: "x" },
+    hashtags: { tiktok: [], youtube: [], instagram: [] }, source: { seed: "s2", exerciseCount: 1 },
     technical: { durationSeconds: 16, frameCount: 480, stage: { width: 1080, height: 1920 } },
     artifacts: { video: "clip.mp4", manifest: "episode.json" }, gaps: ["MP4 fehlt"]
   }));

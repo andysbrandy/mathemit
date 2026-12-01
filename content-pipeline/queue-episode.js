@@ -47,11 +47,11 @@ const VIDEO_NAME = "clip.mp4";
  * fuer die Abnahme besser als eine Liste, die sich mit dem Seed aendert.
  */
 const BASE_HASHTAGS = [
-  "MatheLernApp",
-  "MatheNachhilfe",
-  "MatheÜbungen",
-  "Schule",
-  "MatheTiktok"
+  "#MatheLernApp",
+  "#MatheNachhilfe",
+  "#MatheÜbungen",
+  "#Schule",
+  "#MatheTiktok"
 ];
 
 function usage() {
@@ -184,6 +184,11 @@ function shownExercise(frameManifest, episode, requested) {
  * Massgeblich ist die Aufgabe, die im Bild steht — nicht die erste der
  * Auswahl. Der Clip zeigt genau eine Aufgabe, also beschreibt die Caption
  * genau diese und nennt ihren Platz in der Auswahl mit.
+ *
+ * Für automatisiertes Multi-Plattform-Publishing (TikTok, YouTube Shorts,
+ * Instagram Reels) wird pro Plattform eine eigene Caption-Variante erzeugt:
+ * die erste Zeile wird auf jeder Plattform anders gewichtet (TikTok: Hook
+ * im Feed, YouTube: Titel des Shorts, Instagram: Hook im Feed).
  */
 /* Hooks nach Videovorlage — die erste Zeile entscheidet über Klick oder Wegwischen. */
 const HOOK_LINES = {
@@ -193,35 +198,72 @@ const HOOK_LINES = {
   default: "📱 Mathe in 15 Sekunden"
 };
 
+/* Plattform-spezifische Caption-Varianten für TikTok, YouTube Shorts, Instagram Reels. */
 function buildCaption(shown, episode, report) {
   const exercise = shown.exercise || episode.exercises[0];
   const place = shown.count > 1 ? " (Aufgabe " + (shown.index + 1) + " von " + shown.count + ")" : "";
   const hook = HOOK_LINES[episode.hook] || HOOK_LINES.default;
-  const lines = [];
-  lines.push(hook);
-  lines.push("");
-  lines.push(exercise.prompt);
-  lines.push("");
-  lines.push("Im Clip: eine Aufgabe" + place + " aus dem Bereich "
-    + (exercise.topic || exercise.category || "Mathe")
-    + ", mit Denkpause und vollständiger Lösung.");
-  lines.push("");
-  lines.push("👉 Jetzt kostenlos üben: " + APP_URL);
-  lines.push("");
   const topic = String((exercise.topic || exercise.category || "Mathe")).trim();
   const tag = topic ? "#" + topic.replace(/\s+/g, "") : "";
-  lines.push("#MatheLernApp #MatheTiktok #Schule #MatheNachhilfe" + (tag ? " " + tag : ""));
-  return lines.join("\n");
+  const appLine = "👉 Jetzt kostenlos üben: " + APP_URL;
+
+  // Gemeinsamer Körper: Aufgabe, Bereich, Lösungshinweis
+  const bodyLines = [
+    exercise.prompt,
+    "",
+    "Im Clip: eine Aufgabe" + place + " aus dem Bereich " + (topic || "Mathe")
+      + ", mit Denkpause und vollständiger Lösung.",
+    ""
+  ];
+
+  // TikTok: Kurz, punchy, Feed-optimiert, #fyp / #foryoupage
+  const tiktokLines = [
+    hook,
+    "",
+    ...bodyLines,
+    appLine,
+    "",
+    "#MatheLernApp #MatheTiktok #fyp #foryoupage #mathe #lernapp" + (tag ? " " + tag : "")
+  ];
+
+  // YouTube Shorts: Erste Zeile wird zum Shorts-Titel, dann Beschreibung, #Shorts
+  const youtubeTitle = hook.replace(/^[🔥⏰🎯📱]\s*/, "");
+  const youtubeLines = [
+    youtubeTitle,
+    "",
+    ...bodyLines,
+    appLine,
+    "",
+    "#Shorts #Mathe #Lernen #Nachhilfe #Österreich" + (tag ? " " + tag : "")
+  ];
+
+  // Instagram Reels: Feed-optimiert, #reels statt #fyp
+  const instagramLines = [
+    hook,
+    "",
+    ...bodyLines,
+    appLine,
+    "",
+    "#MatheLernApp #MatheReels #Schule #MatheNachhilfe #reels" + (tag ? " " + tag : "")
+  ];
+
+  return {
+    tiktok: tiktokLines.join("\n"),
+    youtube: youtubeLines.join("\n"),
+    instagram: instagramLines.join("\n")
+  };
 }
 
-/* Themen der Aufgaben als eigene Tags; doppelte fallen weg. */
+/* Themen der Aufgaben als eigene Tags; doppelte fallen weg. Plattform-spezifisch. */
 function buildHashtags(shown) {
-  const tags = BASE_HASHTAGS.slice();
   const topic = String((shown.exercise.topic || shown.exercise.category) || "").trim();
-  if (!topic) return tags;
-  const tag = "#" + topic.replace(/\s+/g, "");
-  if (tags.indexOf(tag) === -1) tags.push(tag);
-  return tags;
+  const tag = topic ? "#" + topic.replace(/\s+/g, "") : "";
+
+  return {
+    tiktok: BASE_HASHTAGS.slice().concat(["#fyp", "#foryoupage", "#mathe", "#lernapp"]).concat(tag ? [tag] : []),
+    youtube: BASE_HASHTAGS.slice().concat(["#Shorts", "#Mathe", "#Lernen", "#Nachhilfe", "#Österreich"]).concat(tag ? [tag] : []),
+    instagram: BASE_HASHTAGS.slice().concat(["#Schule", "#MatheReels", "#MatheNachhilfe", "#reels"]).concat(tag ? [tag] : [])
+  };
 }
 
 /*
@@ -316,7 +358,7 @@ function buildRecord(opts, episode, report, clipManifest, frameManifest) {
     releasedAt: null,
     releasedBy: null,
     app: { name: APP_NAME, url: APP_URL },
-    caption: buildCaption(shown, episode, report),
+    captions: buildCaption(shown, episode, report),
     hashtags: buildHashtags(shown),
     source: {
       seed: episode.seed,
@@ -429,7 +471,7 @@ function list(dir) {
       slug: name,
       status: record.status,
       gaps: record.gaps,
-      hashtags: record.hashtags.length
+      hashtags: record.hashtags.tiktok.length
     };
   });
 }
@@ -460,8 +502,12 @@ function main() {
   const built = enqueue(opts);
   process.stdout.write("Queue        " + built.dir + "\n");
   process.stdout.write("Status       " + built.record.status + "\n");
-  process.stdout.write("Caption      " + built.record.caption.split("\n").length + " Zeilen\n");
-  process.stdout.write("Hashtags     " + built.record.hashtags.join(" ") + "\n");
+  process.stdout.write("Caption TikTok " + built.record.captions.tiktok.split("\n").length + " Zeilen\n");
+  process.stdout.write("Caption YouTube " + built.record.captions.youtube.split("\n").length + " Zeilen\n");
+  process.stdout.write("Caption Instagram " + built.record.captions.instagram.split("\n").length + " Zeilen\n");
+  process.stdout.write("Hashtags TikTok " + built.record.hashtags.tiktok.join(" ") + "\n");
+  process.stdout.write("Hashtags YouTube " + built.record.hashtags.youtube.join(" ") + "\n");
+  process.stdout.write("Hashtags Instagram " + built.record.hashtags.instagram.join(" ") + "\n");
   process.stdout.write("Freigabe     manuell mit --release " + built.dir + "\n");
   if (built.record.gaps.length) {
     process.stdout.write("LUECKEN      " + built.record.gaps.join("; ") + "\n");

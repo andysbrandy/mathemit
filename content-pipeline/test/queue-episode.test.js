@@ -122,13 +122,23 @@ function testCompleteEpisode() {
     assert.ok(fs.existsSync(copied), "MP4 fehlt in der Queue-Episode");
     assert.equal(fs.readFileSync(copied, "utf8"), "MP4-NUTZLAST");
 
-    /* Abnahme: MP4, Caption, Hashtags und Manifest muessen vorhanden sein. */
-    assert.ok(record.caption.length > 0, "Caption fehlt");
-    assert.ok(record.hashtags.length > 0, "Hashtags fehlen");
-    assert.match(record.caption, new RegExp(APP_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    /* Abnahme: MP4, Captions, Hashtags und Manifest muessen vorhanden sein. */
+    assert.ok(record.captions.tiktok.length > 0, "TikTok-Caption fehlt");
+    assert.ok(record.captions.youtube.length > 0, "YouTube-Caption fehlt");
+    assert.ok(record.captions.instagram.length > 0, "Instagram-Caption fehlt");
+    assert.ok(record.hashtags.tiktok.length > 0, "TikTok-Hashtags fehlen");
+    assert.ok(record.hashtags.youtube.length > 0, "YouTube-Hashtags fehlen");
+    assert.ok(record.hashtags.instagram.length > 0, "Instagram-Hashtags fehlen");
+    assert.match(record.captions.tiktok, new RegExp(APP_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    assert.match(record.captions.youtube, new RegExp(APP_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    assert.match(record.captions.instagram, new RegExp(APP_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    /* TikTok muss #fyp enthalten, YouTube #Shorts, Instagram #reels */
+    assert.ok(record.hashtags.tiktok.indexOf("#fyp") !== -1, "TikTok #fyp fehlt");
+    assert.ok(record.hashtags.youtube.indexOf("#Shorts") !== -1, "YouTube #Shorts fehlt");
+    assert.ok(record.hashtags.instagram.indexOf("#reels") !== -1, "Instagram #reels fehlt");
     assert.ok(queue.BASE_HASHTAGS.every(function (tag) {
-      return record.hashtags.indexOf(tag) !== -1;
-    }), "Grund-Hashtags fehlen");
+      return record.hashtags.tiktok.indexOf(tag) !== -1;
+    }), "Grund-Hashtags auf TikTok fehlen");
 
     /* Quellen- und Seed-Daten muessen mitgefuehrt werden. */
     assert.equal(record.source.seed, "test-seed");
@@ -167,15 +177,15 @@ function testCaptionFollowsShownExercise() {
     assert.equal(record.status, "bereit", "die Kette ist vollstaendig: " + record.gaps.join("; "));
     assert.equal(record.source.exerciseIndex, 1);
     assert.equal(record.source.shownPrompt, "Wie gross ist der vierte Winkel?");
-    assert.match(record.caption, /Wie gross ist der vierte Winkel\?/,
+    assert.match(record.captions.tiktok, /Wie gross ist der vierte Winkel\?/,
       "die Caption nennt nicht die Aufgabe aus dem Bild");
-    assert.doesNotMatch(record.caption, /Wie viel ist das\?/,
+    assert.doesNotMatch(record.captions.tiktok, /Wie viel ist das\?/,
       "die Caption beschreibt eine Aufgabe, die nicht im Clip steht");
     /* Der Bereich in der Caption muss zum gezeigten Thema passen. */
-    assert.match(record.caption, /Bereich winkel/, "der Bereich in der Caption passt nicht zur Aufgabe");
+    assert.match(record.captions.tiktok, /Bereich winkel/, "der Bereich in der Caption passt nicht zur Aufgabe");
     /* Und die Hashtags folgen demselben Beleg statt allen Themen der Auswahl. */
-    assert.ok(record.hashtags.indexOf("#winkel") !== -1, "das Thema der gezeigten Aufgabe fehlt");
-    assert.equal(record.hashtags.indexOf("#diagramm"), -1,
+    assert.ok(record.hashtags.tiktok.indexOf("#winkel") !== -1, "das Thema der gezeigten Aufgabe fehlt");
+    assert.equal(record.hashtags.tiktok.indexOf("#diagramm"), -1,
       "ein Thema einer Aufgabe taucht auf, die nicht im Clip steht");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -427,16 +437,21 @@ function testSlugAndHashtags() {
   /* Die Tags folgen der Aufgabe, die im Clip steht. Deshalb wird hier eine
      konkrete Aufgabe uebergeben, nicht die ganze Auswahl. */
   const tags = queue.buildHashtags({ exercise: episode.exercises[0] });
-  assert.equal(tags.filter(function (tag) { return tag === "#diagramm"; }).length, 1,
+  /* Alle Basis-Hashtags muessen auf TikTok enthalten sein. */
+  assert.ok(queue.BASE_HASHTAGS.every(function (base) {
+    return tags.tiktok.indexOf(base) !== -1;
+  }), "Basis-Hashtags fehlen auf TikTok");
+  assert.equal(tags.tiktok.filter(function (tag) { return tag === "#diagramm"; }).length, 1,
     "doppelte Themen wurden nicht entfernt");
-  assert.equal(tags.indexOf("#bruch"), -1, "ein Thema ohne Auftrag im Clip wurde getaggt");
-  assert.equal(tags.length, queue.BASE_HASHTAGS.length + 1, "unerwartete Tag-Anzahl");
+  assert.equal(tags.tiktok.indexOf("#bruch"), -1, "ein Thema ohne Auftrag im Clip wurde getaggt");
+  assert.ok(tags.tiktok.indexOf("#fyp") !== -1, "TikTok #fyp fehlt");
+  assert.ok(tags.tiktok.indexOf("#lernapp") !== -1, "TikTok #lernapp fehlt");
   const other = queue.buildHashtags({ exercise: episode.exercises[2] });
-  assert.ok(other.indexOf("#bruch") !== -1, "zweites Thema fehlt");
+  assert.ok(other.tiktok.indexOf("#bruch") !== -1, "zweites Thema fehlt");
 
   /* Ohne Thema darf kein leerer Tag entstehen. */
   const without = queue.buildHashtags({ exercise: { prompt: "x" } });
-  assert.deepEqual(without, queue.BASE_HASHTAGS, "Leerer Tag wurde angehaengt");
+  assert.deepEqual(without.tiktok, queue.BASE_HASHTAGS.slice().concat(["#fyp", "#foryoupage", "#mathe", "#lernapp"]), "Leerer Tag wurde angehaengt");
 }
 
 const tests = [

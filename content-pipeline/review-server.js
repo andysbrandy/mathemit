@@ -224,7 +224,7 @@ function renderPreview(opts, slug) {
   const tech = record.technical || {};
   const source = record.source || {};
 
-  const tags = record.hashtags.map(function (tag) {
+  const tags = record.hashtags.tiktok.map(function (tag) {
     return "<span class=\"tag\">" + escapeHtml(tag) + "</span>";
   }).join("");
 
@@ -301,8 +301,8 @@ function renderPreview(opts, slug) {
     + "</div>"
     + "<div>"
     + "<div class=\"card\"><h2>Angaben</h2><dl>" + facts + "</dl></div>"
-    + "<div class=\"card\"><h2>Caption</h2><pre>" + escapeHtml(record.caption) + "</pre></div>"
-    + "<div class=\"card\"><h2>Hashtags (" + record.hashtags.length + ")</h2><div>" + tags + "</div></div>"
+    + "<div class=\"card\"><h2>Caption</h2><pre>" + escapeHtml(record.captions.tiktok) + "</pre></div>"
+    + "<div class=\"card\"><h2>Hashtags (" + record.hashtags.tiktok.length + ")</h2><div>" + tags + "</div></div>"
     + "</div></div>",
     "freigabe");
 }
@@ -343,7 +343,7 @@ function renderEpisode(opts, slug) {
   const tech = record.technical || {};
   const source = record.source || {};
 
-  const tags = record.hashtags.map(function (tag) {
+  const tags = record.hashtags.tiktok.map(function (tag) {
     return "<span class=\"tag\">" + escapeHtml(tag) + "</span>";
   }).join("");
 
@@ -396,8 +396,8 @@ function renderEpisode(opts, slug) {
         + "?token=" + encodeURIComponent(opts.token) + "\">Groesse Vorschau mit allen Angaben oeffnen</a></p>"
       : "<p class=\"unvollstaendig\">In dieser Episode liegt kein MP4.</p>")
     + "</div>"
-    + "<div class=\"card\"><h2>Caption</h2><pre>" + escapeHtml(record.caption) + "</pre></div>"
-    + "<div class=\"card\"><h2>Hashtags (" + record.hashtags.length + ")</h2><div>" + tags + "</div></div>"
+    + "<div class=\"card\"><h2>Caption</h2><pre>" + escapeHtml(record.captions.tiktok) + "</pre></div>"
+    + "<div class=\"card\"><h2>Hashtags (" + record.hashtags.tiktok.length + ")</h2><div>" + tags + "</div></div>"
     + "<div class=\"card\"><h2>Angaben</h2><dl>" + facts + "</dl>"
     + "<p class=\"" + record.status + "\" style=\"margin-top:14px\">Status: " + escapeHtml(record.status) + "</p>"
     + action + "</div>",

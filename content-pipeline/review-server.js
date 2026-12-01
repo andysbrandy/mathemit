@@ -182,6 +182,14 @@ function page(opts, body, active) {
     "video{width:100%;max-width:360px;display:block;border-radius:12px;background:#000}",
     "pre{white-space:pre-wrap;font-family:inherit;font-size:14px;background:#f7f9fc;padding:12px;border-radius:10px}",
     ".tag{display:inline-block;background:#fdf0d5;color:#8a5a0b;padding:4px 10px;border-radius:999px;margin:0 6px 6px 0;font-size:13px;font-weight:600}",
+    ".caption-grid{display:grid;gap:14px;grid-template-columns:1fr}",
+    "@media(min-width:768px){.caption-grid{grid-template-columns:1fr 1fr 1fr}}",
+    ".caption-card{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px rgba(31,46,69,.10)}",
+    ".caption-card h3{font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em;color:#5b6b82}",
+    ".caption-tiktok h3{color:#000000}",
+    ".caption-youtube h3{color:#ff0000}",
+    ".caption-instagram h3{color:#C13584}",
+    ".platform-label{display:inline-block;background:#f7f9fc;color:#5b6b82;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;margin-bottom:6px}",
     "button{background:#1f7a4d;color:#fff;border:0;padding:12px 20px;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer}",
     "ul{list-style:none;padding:0;margin:0}a{color:#1f5fa8}",
     ".bereit{color:#1f7a4d;font-weight:700}.unvollstaendig{color:#b4341f;font-weight:700}",
@@ -224,7 +232,20 @@ function renderPreview(opts, slug) {
   const tech = record.technical || {};
   const source = record.source || {};
 
-  const tags = record.hashtags.tiktok.map(function (tag) {
+  /* Fallback: aeltere Queue-Episoden haben noch die alte 'caption'-Struktur.
+   * Dann wird dieselbe Caption fuer alle drei Plattformen verwendet. */
+  const captions = record.captions || {
+    tiktok: record.caption || "",
+    youtube: record.caption || "",
+    instagram: record.caption || ""
+  };
+  const hashtags = record.hashtags || {
+    tiktok: [],
+    youtube: [],
+    instagram: []
+  };
+
+  const tags = hashtags.tiktok.map(function (tag) {
     return "<span class=\"tag\">" + escapeHtml(tag) + "</span>";
   }).join("");
 
@@ -301,8 +322,13 @@ function renderPreview(opts, slug) {
     + "</div>"
     + "<div>"
     + "<div class=\"card\"><h2>Angaben</h2><dl>" + facts + "</dl></div>"
-    + "<div class=\"card\"><h2>Caption</h2><pre>" + escapeHtml(record.captions.tiktok) + "</pre></div>"
-    + "<div class=\"card\"><h2>Hashtags (" + record.hashtags.tiktok.length + ")</h2><div>" + tags + "</div></div>"
+    + "<div class=\"card\"><h2>Caption</h2>"
+    + "<div class=\"caption-grid\">"
+    + "<div class=\"caption-card caption-tiktok\"><span class=\"platform-label\">TikTok</span><h3>TikTok</h3><pre>" + escapeHtml(captions.tiktok) + "</pre></div>"
+    + "<div class=\"caption-card caption-youtube\"><span class=\"platform-label\">YouTube Shorts</span><h3>YouTube Shorts</h3><pre>" + escapeHtml(captions.youtube) + "</pre></div>"
+    + "<div class=\"caption-card caption-instagram\"><span class=\"platform-label\">Instagram Reels</span><h3>Instagram Reels</h3><pre>" + escapeHtml(captions.instagram) + "</pre></div>"
+    + "</div></div>"
+    + "<div class=\"card\"><h2>Hashtags (" + hashtags.tiktok.length + ")</h2><div>" + tags + "</div></div>"
     + "</div></div>",
     "freigabe");
 }
@@ -343,7 +369,19 @@ function renderEpisode(opts, slug) {
   const tech = record.technical || {};
   const source = record.source || {};
 
-  const tags = record.hashtags.tiktok.map(function (tag) {
+  /* Fallback: aeltere Queue-Episoden haben noch die alte 'caption'-Struktur. */
+  const captions = record.captions || {
+    tiktok: record.caption || "",
+    youtube: record.caption || "",
+    instagram: record.caption || ""
+  };
+  const hashtags = record.hashtags || {
+    tiktok: [],
+    youtube: [],
+    instagram: []
+  };
+
+  const tags = hashtags.tiktok.map(function (tag) {
     return "<span class=\"tag\">" + escapeHtml(tag) + "</span>";
   }).join("");
 
@@ -396,8 +434,13 @@ function renderEpisode(opts, slug) {
         + "?token=" + encodeURIComponent(opts.token) + "\">Groesse Vorschau mit allen Angaben oeffnen</a></p>"
       : "<p class=\"unvollstaendig\">In dieser Episode liegt kein MP4.</p>")
     + "</div>"
-    + "<div class=\"card\"><h2>Caption</h2><pre>" + escapeHtml(record.captions.tiktok) + "</pre></div>"
-    + "<div class=\"card\"><h2>Hashtags (" + record.hashtags.tiktok.length + ")</h2><div>" + tags + "</div></div>"
+    + "<div class=\"card\"><h2>Caption</h2>"
+    + "<div class=\"caption-grid\">"
+    + "<div class=\"caption-card caption-tiktok\"><span class=\"platform-label\">TikTok</span><h3>TikTok</h3><pre>" + escapeHtml(captions.tiktok) + "</pre></div>"
+    + "<div class=\"caption-card caption-youtube\"><span class=\"platform-label\">YouTube Shorts</span><h3>YouTube Shorts</h3><pre>" + escapeHtml(captions.youtube) + "</pre></div>"
+    + "<div class=\"caption-card caption-instagram\"><span class=\"platform-label\">Instagram Reels</span><h3>Instagram Reels</h3><pre>" + escapeHtml(captions.instagram) + "</pre></div>"
+    + "</div></div>"
+    + "<div class=\"card\"><h2>Hashtags (" + hashtags.tiktok.length + ")</h2><div>" + tags + "</div></div>"
     + "<div class=\"card\"><h2>Angaben</h2><dl>" + facts + "</dl>"
     + "<p class=\"" + record.status + "\" style=\"margin-top:14px\">Status: " + escapeHtml(record.status) + "</p>"
     + action + "</div>",

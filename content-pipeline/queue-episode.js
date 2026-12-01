@@ -185,20 +185,32 @@ function shownExercise(frameManifest, episode, requested) {
  * Auswahl. Der Clip zeigt genau eine Aufgabe, also beschreibt die Caption
  * genau diese und nennt ihren Platz in der Auswahl mit.
  */
+/* Hooks nach Videovorlage — die erste Zeile entscheidet über Klick oder Wegwischen. */
+const HOOK_LINES = {
+  streak: "🔥 7-Tage-Streak: Schaffst du die Woche?",
+  countdown: "⏰ Mathe unter Zeitdruck — schaffst du es?",
+  challenge: "🎯 Mathe-Challenge: Kannst du es knacken?",
+  default: "📱 Mathe in 15 Sekunden"
+};
+
 function buildCaption(shown, episode, report) {
   const exercise = shown.exercise || episode.exercises[0];
   const place = shown.count > 1 ? " (Aufgabe " + (shown.index + 1) + " von " + shown.count + ")" : "";
+  const hook = HOOK_LINES[episode.hook] || HOOK_LINES.default;
   const lines = [];
+  lines.push(hook);
+  lines.push("");
   lines.push(exercise.prompt);
   lines.push("");
   lines.push("Im Clip: eine Aufgabe" + place + " aus dem Bereich "
     + (exercise.topic || exercise.category || "Mathe")
-    + ", aufgeschluesselt mit Denkpause und vollstaendiger Loesung.");
+    + ", mit Denkpause und vollständiger Lösung.");
   lines.push("");
-  lines.push(APP_NAME + " — " + APP_URL);
+  lines.push("👉 Jetzt kostenlos üben: " + APP_URL);
   lines.push("");
-  lines.push("Seed " + episode.seed + " · Stufe " + episode.difficulty
-    + " · " + report.durationSeconds + " s");
+  const topic = String((exercise.topic || exercise.category || "Mathe")).trim();
+  const tag = topic ? "#" + topic.replace(/\s+/g, "") : "";
+  lines.push("#MatheLernApp #MatheTiktok #Schule #MatheNachhilfe" + (tag ? " " + tag : ""));
   return lines.join("\n");
 }
 

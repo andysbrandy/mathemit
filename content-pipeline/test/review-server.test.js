@@ -142,9 +142,7 @@ function testRendersEpisode() {
     const index = await request("GET", "/?token=" + TOKEN);
     assert.equal(index.status, 200);
     assert.match(index.body, /voll/, "die Episode fehlt in der Liste");
-    assert.match(index.body, /nichts davon wird veroeffentlicht/i,
-      "der Hinweis auf manuelles Posten fehlt");
-    assert.match(index.body, /das Posten bleibt manuell/i, "der Hinweis auf manuelles Posten fehlt");
+    assert.match(index.body, /Freigabe kann die Buffer-Planung auslösen/i);
 
     const detail = await request("GET", "/e/voll?token=" + TOKEN);
     assert.equal(detail.status, 200);
@@ -257,6 +255,40 @@ function testNavigationReturnsHome() {
   }, true).then(function () { fs.rmSync(dir, { recursive: true, force: true }); });
 }
 
+function testVideoDashboard() {
+  const dir = makeQueue(fs.mkdtempSync(path.join(os.tmpdir(), "mathemit-dashboard-")));
+  const file = path.join(dir, "voll", "episode.json");
+  const record = JSON.parse(fs.readFileSync(file, "utf8"));
+  record.status = "freigegeben";
+  record.buffer = { state: "scheduled", postId: "post-1", assetId: "asset-1", dueAt: "2027-01-02T18:30:00Z" };
+  fs.writeFileSync(file, JSON.stringify(record));
+  return withServer(dir, async function (request) {
+    const index = await request("GET", "/?token=" + TOKEN);
+    assert.match(index.body, /So läuft die Kette/);
+    assert.match(index.body, /In Buffer geplant/);
+    assert.match(index.body, /assets\/logo\.svg\?token=/);
+    assert.match(index.body, /<dialog id="process-0"/);
+    assert.match(index.body, /uploads\.buffer\.com\/uploads\/url/);
+    const logo = await request("GET", "/assets/logo.svg?token=" + TOKEN);
+    assert.equal(logo.status, 200);
+    assert.match(logo.body, /<svg/);
+    const doc = await request("GET", "/docs/README.md?token=" + TOKEN);
+    assert.equal(doc.status, 200);
+    assert.match(doc.body, /Content-Pipeline/);
+    assert.equal((await request("GET", "/docs/README.md")).status, 403);
+    assert.equal((await request("GET", "/docs/.env?token=" + TOKEN)).status, 404);
+    const detail = await request("GET", "/dashboard/voll?token=" + TOKEN);
+    assert.equal(detail.status, 200);
+    assert.match(detail.body, /post-1/);
+    assert.match(detail.body, /Testcaption/);
+    assert.match(detail.body, /Veröffentlichung nicht automatisch geprüft/);
+    record.hashtags = ["#alt"];
+    fs.writeFileSync(file, JSON.stringify(record));
+    const old = await request("GET", "/e/voll?token=" + TOKEN);
+    assert.equal(old.status, 200);
+  }, true);
+}
+
 /* 8 — Die Vorschau einer lueckenhaften Episode sagt das auch. */
 function testPreviewWithoutVideo() {
   const dir = makeQueue(fs.mkdtempSync(path.join(os.tmpdir(), "mathemit-rev-pv-")));
@@ -289,6 +321,7 @@ const tests = [
   testReleaseRules,
   testEscapesHtml,
   testNavigationReturnsHome,
+  testVideoDashboard,
   testPreviewWithoutVideo
 ];
 

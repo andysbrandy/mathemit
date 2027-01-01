@@ -9,6 +9,8 @@ SETUP_NICHT_COMMITTEN.md
 
 # Backup-Dateien niemals tracken
 *.bak
+__pycache__/
+*.py[cod]
 
 # Generated content pipeline artifacts (source code remains versioned)
 /content-pipeline/node_modules/
@@ -21,3 +23,6 @@ SETUP_NICHT_COMMITTEN.md
 
 # Fixer Freigabe-Token des persistenten Review-Servers (launchd) — niemals einchecken
 /content-pipeline/.review-token
+
+# Lokale Umgebungsvariablen für Buffer/Publishing — niemals einchecken
+/content-pipeline/.env

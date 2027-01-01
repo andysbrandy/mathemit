@@ -90,9 +90,10 @@ Tippen auf eine Eule zeigt ihre Show, nächste Eule wartet als Silhouette. Dauer
 | | Erste 3 echten Posts veröffentlicht | ✅ |
 | 7.5 | Kommentare bei YouTube deaktiviert (Jugendschutz 10–14 J.) | ✅ |
 | 7.6 | Bezahlte Werbung nicht vorgesehen (kein Ads-Budget) | ✅ |
+| 7.7 | Automatisiertes Posten über Buffer API (TikTok zuerst, dann IG + YT) | ⏳ geplant |
 
 **Kanäle:** YouTube Shorts, TikTok (@mathefit.andybrandy.at), Instagram (@mathemit.andybrandy.at)
-**Veröffentlichung bleibt manuell** — der Freigabeschritt ist zwingend, kein automatischer Upload.
+**Veröffentlichung:** 7.5 manuell (Freigabeschritt zwingend). 7.7 baut Buffer-API-Anbindung für vollautomatisches Posten nach Freigabe.
 
 ### P8: SEO/GEO ✅ abgeschlossen
 Indexierbarer Abdeckungs-Abschnitt in `index.html` (Sichtbarer Dokumentfluss, kein `display:none`)

@@ -1,0 +1,58 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import weekly_summary as weekly
+
+
+class WeeklyTests(unittest.TestCase):
+    def test_openrouter_free_success(self):
+        response = Mock(ok=True)
+        response.json.return_value = {'choices': [{'message': {'content': 'Bericht'}}]}
+        with patch.dict(os.environ, {'OPENROUTER_API_KEY': 'fake'}), patch.object(weekly.requests, 'post', return_value=response) as post:
+            self.assertEqual(weekly.openrouter_query('test'), 'Bericht')
+        self.assertEqual(post.call_args.kwargs['json']['model'], 'openrouter/free')
+
+    def test_missing_key_and_invalid_response(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(weekly.openrouter_query('test'))
+        response = Mock(ok=True, text='OK')
+        response.json.side_effect = ValueError('bad json')
+        with patch.dict(os.environ, {'OPENROUTER_API_KEY': 'fake'}), patch.object(weekly.requests, 'post', return_value=response), patch('time.sleep'):
+            self.assertIsNone(weekly.openrouter_query('test'))
+
+    def test_fallback_zero_and_pagination(self):
+        with tempfile.TemporaryDirectory() as temp:
+            old = os.getcwd()
+            try:
+                os.chdir(temp)
+                first = [{'title': 'other'}] * 100
+                with patch.object(weekly, 'gh_get', side_effect=[first, []]) as get, patch.object(weekly, 'openrouter_query', return_value=None):
+                    weekly.main()
+                self.assertEqual(get.call_count, 2)
+                text = next(Path('feedback').glob('*.md')).read_text(encoding='utf-8')
+                self.assertIn('Feedback-Issues: 0', text)
+                self.assertIn('Ohne KI-Auswertung', text)
+            finally:
+                os.chdir(old)
+
+    def test_existing_issue_avoids_mail_and_issue(self):
+        with tempfile.TemporaryDirectory() as temp:
+            old = os.getcwd()
+            try:
+                os.chdir(temp)
+                today = weekly.datetime.date.today().isocalendar()
+                path = Path('feedback') / f'{today[0]}-W{today[1]:02d}_summary.md'
+                path.parent.mkdir()
+                path.write_text('Bericht', encoding='utf-8')
+                with patch.object(weekly, 'gh_get', return_value=[{'title': f'📊 Wochenbericht {today[0]}-W{today[1]:02d} – alt'}]), patch.object(weekly.requests, 'post') as post:
+                    weekly.notify()
+                    post.assert_not_called()
+            finally:
+                os.chdir(old)
+
+
+if __name__ == '__main__':
+    unittest.main()

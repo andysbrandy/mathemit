@@ -1,6 +1,10 @@
 # Content-Pipeline (P7.3)
 
-Dieser Ordner erzeugt lokal und ohne Netzwerkzugriff reproduzierbare Aufgabenpakete für die spätere Video-Pipeline. **Die Pipeline veröffentlicht nichts automatisch.**
+## Buffer-Nachfüllen (TikTok)
+
+Der installierte Tagesdienst versucht nach der Produktion – auch bei Produktionsfehlern – freie Buffer-Plätze mit geprüften Queue-Episoden aufzufüllen. Voreinstellung: maximal 10 gleichzeitig geplante Posts (`BUFFER_MAX_SCHEDULED`), höchstens zwei belegte Termine pro Wiener Kalendertag, 13:00 und 19:30. Buffer wird vor jedem Lauf abgefragt. Es gibt keinen separaten dauernden oder stündlichen Nachfüll-Dienst; ein voller Buffer wird beim nächsten Tageslauf erneut geprüft. Manuelle Einzel-Freigaben umgehen diese Terminauswahl. Ein Buffer-Fehler stoppt den Lauf, und bei unklarem Post-Ergebnis bleibt die Episode gesperrt. Gleiche Captions werden vorsichtshalber übersprungen. Laufprotokolle stehen unter `work/logs/`. Wenn nach Absturz `.buffer-refill-lock` bestehen bleibt, zuerst sicherstellen, dass kein Nachfüllprozess läuft, und Buffer auf unklare Posts prüfen, bevor die Sperre manuell entfernt wird. `.buffer-publish-lock` niemals ohne Prüfung auf einen vorhandenen Post entfernen.
+
+> **Aktueller Betrieb – TikTok:** Der installierte Tagesdienst startet um 19:00 Uhr (lokale Mac-Zeit). Nach bestandener technischer Prüfung und automatischer Freigabe überträgt er den Clip per FTPS, lädt ihn als Buffer-Asset hoch und plant ihn in Buffer ein. Die tatsächliche Veröffentlichung auf TikTok wird nicht automatisch überprüft. Die Videowerkstatt zeigt den gespeicherten Stand je Episode. Zugangsdaten stehen ausschließlich in der ignorierten lokalen `.env`. Der Tagesdienst benötigt einen laufenden bzw. verfügbaren Mac und einen aktiven launchd-Agenten. Die folgenden älteren Wochenanleitungen beschreiben den manuellen Workflow und sind nicht die Beschreibung des Tagesdienstes.
 
 ## 🗓️ Wochendurchlauf (7.5)
 
@@ -233,6 +237,25 @@ Drei Eigenschaften, die bewusst so gebaut sind:
 - **Alles Angezeigte steht in einer Datei.** Die Oberfläche rechnet nichts nach, sie liest `pipeline-report.json` und `clip-manifest.json`. Deshalb stimmt sie auch nach einem Neuladen der Seite.
 
 Nur die Freigabeliste ohne Steuerung: `npm run review -- --list-only`
+
+## 7.6 — Buffer-API Automatisierung (P7.7)
+
+Nach dem manuellen Freigabeklick kann der Clip automatisch über die Buffer API
+auf TikTok (und später YouTube Shorts + Instagram Reels) gepostet werden.
+Der vollständige Plan mit sechs Umsetzungspaketen steht in
+[`BUFFER_AUTOMATION.md`](BUFFER_AUTOMATION.md).
+
+Der Freigabe-Schritt bleibt manuell. Erst nach dem Klick auf „Freigeben" wird
+der Post an Buffer übergeben.
+
+Das Publishing-Skript liegt unter
+`content-pipeline/scripts/publish-to-buffer.js` und benötigt als
+Umgebungsvariablen (nie ins Repo commiten!):
+
+- `W4Y_FTP_HOST`, `W4Y_FTP_USER`, `W4Y_FTP_PASS` — World4You FTP-Zugang
+- `W4Y_FTP_PATH` — Zielpfad (Default: `/vid/tt/`)
+- `BUFFER_API_KEY` — Buffer Personal Access Key
+- `TIKTOK_CHANNEL_ID` — Buffer-Kanal-ID für TikTok
 
 ## 7.3.6 — Queue und manuelle Freigabe
 

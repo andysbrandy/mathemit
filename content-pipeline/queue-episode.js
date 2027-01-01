@@ -26,6 +26,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 
 const scene = require("./lib/isolated-scene");
 
@@ -427,6 +428,13 @@ function enqueue(opts) {
 
   const record = buildRecord(opts, episode, report, clipManifest, frameManifest);
   const dir = path.join(opts.queue, record.slug);
+  if (fs.existsSync(path.join(opts.queue, ".buffer-refill-lock"))) fail("Buffer-Nachfülllauf aktiv; Queue-Episode wird nicht überschrieben.");
+  if (fs.existsSync(path.join(dir, MANIFEST_NAME))) {
+    const existing = requireJson(path.join(dir, MANIFEST_NAME), "Queue-Manifest");
+    if (existing.status === "freigegeben" || existing.buffer || fs.existsSync(path.join(dir, ".buffer-publish-lock"))) {
+      fail("Freigegebene oder veröffentlichte Queue-Episode wird nicht überschrieben: " + record.slug);
+    }
+  }
   fs.mkdirSync(dir, { recursive: true });
 
   if (!opts.clipMissing) {
@@ -442,7 +450,7 @@ function enqueue(opts) {
  * es gibt keinen Weg, auf dem eine Episode sich selbst freigibt. Voraussetzung
  * ist ein vollstaendiges Manifest, sonst wird abgelehnt.
  */
-function release(dir) {
+function release(dir, releasedBy) {
   const manifest = path.join(dir, MANIFEST_NAME);
   if (!fs.existsSync(manifest)) fail("Keine Queue-Episode in " + dir);
   const record = requireJson(manifest, "Queue-Manifest");
@@ -455,7 +463,7 @@ function release(dir) {
   }
   record.status = "freigegeben";
   record.releasedAt = new Date().toISOString();
-  record.releasedBy = "manuell";
+  record.releasedBy = releasedBy || "manuell";
   writeAtomic(manifest, JSON.stringify(record, null, 2) + "\n");
   return record;
 }
@@ -471,7 +479,7 @@ function list(dir) {
       slug: name,
       status: record.status,
       gaps: record.gaps,
-      hashtags: record.hashtags.tiktok.length
+      hashtags: Array.isArray(record.hashtags) ? record.hashtags.length : (record.hashtags?.tiktok || []).length
     };
   });
 }
@@ -496,6 +504,30 @@ function main() {
   if (opts.release) {
     const record = release(opts.release);
     process.stdout.write("Freigegeben  " + record.slug + "\nQUEUE_OK\n");
+
+    /* Automatischer Publish nach Freigabe: FTP-Upload zu World4You +
+     * dann Buffer-API-Aufruf für TikTok. Läuft nur, wenn die nötigen
+     * Umgebungsvariablen gesetzt sind; sonst wird nur gewarnt. */
+    const publish = spawnSync(process.execPath, [
+      path.join(PIPELINE_ROOT, "scripts", "publish-to-buffer.js"),
+      opts.release
+    ], {
+      cwd: path.dirname(PIPELINE_ROOT),
+      stdio: ["ignore", "pipe", "inherit"],
+      env: process.env
+    });
+
+    if (publish.status === 0) {
+      process.stdout.write("\n✅ Publish zu World4You + Buffer erfolgreich.\n");
+    } else {
+      process.stdout.write("\n⚠️  Automatischer Publish fehlgeschlagen oder übersprungen.\n");
+      process.stdout.write("   Prüfe W4Y_FTP_HOST, W4Y_FTP_USER, W4Y_FTP_PASS, W4Y_FTP_PATH,\n");
+      process.stdout.write("   BUFFER_API_KEY und TIKTOK_CHANNEL_ID als Umgebungsvariablen.\n");
+      if (publish.stderr && publish.stderr.length) {
+        process.stdout.write("   Details: " + String(publish.stderr).slice(0, 500) + "\n");
+      }
+    }
+
     return;
   }
 

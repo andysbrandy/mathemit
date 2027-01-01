@@ -444,7 +444,7 @@ function main() {
       "Hallo Andy,",
       "",
       opts.daily
-        ? "Der Clip von heute ist gerendert und wartet auf Freigabe."
+        ? (process.env.MATHEMIT_AUTO_PUBLISH === "1" ? "Die Produktion ist abgeschlossen. Das Nachfüllen der Buffer-Queue beginnt anschließend; den gespeicherten Stand findest du in der Videowerkstatt." : "Der Clip von heute ist gerendert und wartet auf Freigabe.")
         : "Die Videos dieser Woche sind gerendert und warten auf Freigabe.",
       "",
       "  Zeitraum     : " + zeitraum,
@@ -454,25 +454,12 @@ function main() {
       "FREIGABE: " + link,
       "",
       "Caption TikTok:",
-      eintrag.captions.tiktok || "(siehe Review-Seite)",
-      "",
-      "Caption YouTube Shorts:",
-      eintrag.captions.youtube || "(siehe Review-Seite)",
-      "",
-      "Caption Instagram Reels:",
-      eintrag.captions.instagram || "(siehe Review-Seite)",
+      eintrag.captions?.tiktok || eintrag.caption || "(siehe Review-Seite)",
       "",
       "Hashtags TikTok:",
-      Array.isArray(eintrag.hashtags.tiktok) ? eintrag.hashtags.tiktok.join(" ") : "(siehe Review-Seite)",
+      Array.isArray(eintrag.hashtags) ? eintrag.hashtags.join(" ") : (eintrag.hashtags?.tiktok || []).join(" "),
       "",
-      "Hashtags YouTube Shorts:",
-      Array.isArray(eintrag.hashtags.youtube) ? eintrag.hashtags.youtube.join(" ") : "(siehe Review-Seite)",
-      "",
-      "Hashtags Instagram Reels:",
-      Array.isArray(eintrag.hashtags.instagram) ? eintrag.hashtags.instagram.join(" ") : "(siehe Review-Seite)",
-      "",
-      "Ablauf: freigeben, dann manuell auf YouTube Shorts, TikTok und",
-      "Instagram Reels posten. Reichweite nach 24 h notieren.",
+      "Buffer-Status im Dashboard prüfen. Geplant bedeutet nicht auf TikTok veröffentlicht.",
       "",
       "— Mathemit " + (opts.daily ? "Tageslauf" : "Wochenlauf")
     ].join("\n");

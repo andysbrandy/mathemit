@@ -1,8 +1,12 @@
 name: Weekly Feedback Summary
 on:
   schedule:
-    - cron: '0 11 * * 5'     # freitags 11:00 UTC = 12:00 CET (13:00 CEST im Sommer) - Wochen-Summary + Benachrichtigung
+    - cron: '17 11 * * 5'     # freitags 11:17 UTC
   workflow_dispatch:         # manueller Test
+
+concurrency:
+  group: weekly-feedback-summary
+  cancel-in-progress: false
 
 jobs:
   weekly:
@@ -17,20 +21,25 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: pip install requests
-      - name: Run weekly summary (Entwicklungsprompt + Benachrichtigungs-Issue)
+      - name: Create weekly summary
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-          HF_API_TOKEN: ${{ secrets.HF_TOKEN || secrets.HF_API_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          MAIL_TO: ${{ secrets.MAIL_TO }}
-        run: python scripts/weekly_summary.py
+        run: python scripts/weekly_summary.py report
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if [ -n "$(git status --porcelain)" ]; then
-            git add feedback/*.md
+          git add feedback/*_summary.md
+          if ! git diff --cached --quiet; then
             git commit -m "📊 Wochen-Feedback-Bericht $(date +%F)"
             git push
           fi
+      - name: Send weekly notification
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: python scripts/weekly_summary.py notify

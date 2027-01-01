@@ -1,5 +1,7 @@
 # 🗓️ Wochen-Runbook — regelmäßig Content posten (7.5)
 
+> **Aktueller Tagesbetrieb:** Der installierte Tagesagent plant geprüfte TikTok-Clips nach automatischer Freigabe über FTPS und Buffer ein. Die nachfolgenden historischen Wochen- und manuellen Anweisungen gelten nicht für diesen automatischen Tageslauf. Ein Buffer-Status „scheduled“ bestätigt noch keine Veröffentlichung auf TikTok. Bei „Prüfung nötig“ oder unbekanntem Ergebnis vor jedem erneuten Versuch zuerst in Buffer nachsehen.
+
 **Wofür:** Ein Clip pro Woche auf YouTube Shorts, TikTok und Instagram Reels.
 Alles außer dem eigentlichen Hochladen macht **ein Befehl**. Hochgeladen wird
 weiterhin von Hand — das ist Absicht, siehe [Warum manuell](#warum-manuell).
@@ -127,17 +129,32 @@ npm run test:changed     # rechnet aus den geänderten Dateien, was zu prüfen i
 
 ---
 
-## Warum manuell
+## Warum manuell / Automatisierung (7.7)
 
 Zwei Gründe, beide bewusst:
 
 1. **Freigabe bleibt zwingend.** Kein automatischer Weg von „Clip fertig" zu
    „Post ist live". Der Freigabeklick ist der Schritt, bei dem man den Clip
    wirklich ansieht.
-2. **7.4.5 (`publish-episode.js`) bleibt offen.** Die Roadmap hat dafür eine
-   eigene Abbruchregel: steht ein API-Zugang nicht, wird **nicht** ersetzt,
-   sondern läuft 7.5 manuell weiter. Automatisierung wäre Komfort, nicht
-   Engpass.
+2. **Publishing (`scripts/publish-to-buffer.js`) ist implementiert.** Nach dem
+   Freigabeklick wird der Clip automatisch per FTP zu World4You hochgeladen
+   und über die Buffer API auf TikTok geplant. Benötigt Umgebungsvariablen
+   (`W4Y_FTP_HOST`, `W4Y_FTP_USER`, `W4Y_FTP_PASS`, `BUFFER_API_KEY`,
+   `TIKTOK_CHANNEL_ID`) — nie ins Repo commiten. Siehe
+   [`BUFFER_AUTOMATION.md`](BUFFER_AUTOMATION.md).
+
+## Buffer-API Automatisierung (P7.7)
+
+Nach dem manuellen Freigabeklick kann der Clip automatisch über die
+[Buffer API](BUFFER_AUTOMATION.md) auf TikTok (und später YouTube Shorts +
+Instagram Reels) gepostet werden. Der Plan steht in
+`content-pipeline/BUFFER_AUTOMATION.md` und ist in sechs Umsetzungspakete
+unterteilt (Paket 1–6).
+
+Der Freigabe-Schritt bleibt weiterhin manuell. Erst nach dem Klick auf
+„Freigeben" wird der Post an Buffer übergeben. Das Publishing übernimmt
+`content-pipeline/scripts/publish-to-buffer.js` automatisch.
+
 
 ---
 

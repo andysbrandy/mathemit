@@ -28,4 +28,7 @@ TOKEN="$(head -n1 "$TOKEN_FILE")"
 PORT="${REVIEW_PORT:-8787}"
 
 cd "$REPO"
+if [ -f "$PIPELINE/.env" ]; then
+  exec node --env-file="$PIPELINE/.env" "$PIPELINE/review-server.js" --port "$PORT" --token "$TOKEN"
+fi
 exec node "$PIPELINE/review-server.js" --port "$PORT" --token "$TOKEN"

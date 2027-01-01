@@ -28,6 +28,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
+const { spawn } = require("node:child_process");
 
 const scene = require("./lib/isolated-scene");
 const queue = require("./queue-episode");
@@ -174,8 +175,10 @@ function page(opts, body, active) {
   return [
     "<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\">",
     "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">",
-    "<title>Mathemit — Freigabe</title><style>",
+    "<title>Mathemit — Videowerkstatt</title><style>",
+    ".brand{display:flex;align-items:center;gap:10px;margin-bottom:24px}.brand img{width:53px;height:53px;object-fit:contain;background:#fff;border-radius:14px;padding:4px}.brand span{display:grid;line-height:1.15}.brand strong{font-size:20px;letter-spacing:-.03em}.brand small{font-size:12px;color:#c5ded8}.dash-steps .process-button{display:grid;gap:8px;text-align:left;background:#f5f8fa;color:#1f2e45;border:1px solid #e4ecea;border-radius:12px;padding:15px;cursor:pointer;font:inherit;width:100%}.process-button:hover,.process-button:focus-visible{border-color:#168268;background:#eaf7f1;outline:2px solid #168268;outline-offset:2px}.process-button b{color:#168268;font-size:12px}.process-button small{color:#637589}.process-button span{color:#14705a;font-size:12px;font-weight:700;margin-top:8px}dialog{border:0;border-radius:20px;max-width:680px;width:calc(100% - 48px);max-height:85vh;padding:26px;box-shadow:0 24px 80px #102c4855;color:#1f2e45;line-height:1.6}dialog::backdrop{background:#102436aa}.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.modal-head h2{margin:4px 0 12px}.modal-close{font-size:28px;line-height:1;background:#edf3f1;color:#1f2e45;padding:3px 12px}.modal-done{margin-top:8px}.doc-links{overflow-wrap:anywhere}.doc-section a{display:inline-block;margin:4px 8px 4px 0}.doc-page{max-width:1000px;margin:auto}.doc-page pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;background:#fff;padding:22px;border:1px solid #e2e8ee}",
     "body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f2f5f9;color:#1f2e45;margin:0;padding:24px}",
+    ".dash-hero{background:linear-gradient(120deg,#102c48,#1d645a);color:white;padding:28px;border-radius:20px;display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:20px}.dash-hero h2{font-size:30px;margin:6px 0}.dash-hero p{margin:0;color:#d4e8e4}.dash-eyebrow{font-size:11px;letter-spacing:.13em;font-weight:800;color:#72d3bc}.dash-chip,.dash-count{border-radius:100px;padding:8px 12px;background:#dff4e9;color:#145c45;font-size:12px;font-weight:800;white-space:nowrap}.dash-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.dash-steps div{background:#f5f8fa;border-radius:12px;padding:15px;display:grid;gap:8px}.dash-steps b{color:#168268;font-size:12px}.dash-steps small,.dash-item span,.dash-item small{color:#637589}.dash-list-head,.dash-title{display:flex;justify-content:space-between;align-items:center;gap:16px}.dash-item{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 2px;border-top:1px solid #e8edf2;text-decoration:none;color:inherit}.dash-item:hover{background:#f7faf9}.dash-item div{display:grid;gap:5px}.dash-item span,.dash-item small{font-size:13px}.dash-right{text-align:right}.dash-right b{color:#1b7758;font-size:13px}.video-dash{max-width:1200px;margin:auto}.back{display:inline-block;margin-bottom:22px}.dash-title{margin-bottom:20px}.dash-title p{color:#637589}.detail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}.detail-grid video{margin:0 auto 24px;max-height:520px;width:auto;max-width:100%}.detail-steps{margin:0;padding:0;list-style:none}.detail-steps li{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid #e8edf2}.detail-steps span{text-align:right;color:#5b6b82;font-size:14px}@media(max-width:700px){body{padding:14px}.dash-hero,.dash-title{align-items:flex-start;flex-direction:column}.dash-steps{grid-template-columns:1fr 1fr}.detail-grid{grid-template-columns:1fr}.dash-item{align-items:flex-start}.dash-right{max-width:45%}}",
     "h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:0 0 12px}",
     ".meta{color:#5b6b82;font-size:14px;margin-bottom:20px}",
     ".card{background:#fff;border-radius:16px;padding:20px;margin-bottom:20px;box-shadow:0 1px 4px rgba(31,46,69,.10)}",
@@ -239,7 +242,7 @@ function renderPreview(opts, slug) {
     youtube: record.caption || "",
     instagram: record.caption || ""
   };
-  const hashtags = record.hashtags || {
+  const hashtags = Array.isArray(record.hashtags) ? { tiktok: record.hashtags } : record.hashtags || {
     tiktok: [],
     youtube: [],
     instagram: []
@@ -325,8 +328,6 @@ function renderPreview(opts, slug) {
     + "<div class=\"card\"><h2>Caption</h2>"
     + "<div class=\"caption-grid\">"
     + "<div class=\"caption-card caption-tiktok\"><span class=\"platform-label\">TikTok</span><h3>TikTok</h3><pre>" + escapeHtml(captions.tiktok) + "</pre></div>"
-    + "<div class=\"caption-card caption-youtube\"><span class=\"platform-label\">YouTube Shorts</span><h3>YouTube Shorts</h3><pre>" + escapeHtml(captions.youtube) + "</pre></div>"
-    + "<div class=\"caption-card caption-instagram\"><span class=\"platform-label\">Instagram Reels</span><h3>Instagram Reels</h3><pre>" + escapeHtml(captions.instagram) + "</pre></div>"
     + "</div></div>"
     + "<div class=\"card\"><h2>Hashtags (" + hashtags.tiktok.length + ")</h2><div>" + tags + "</div></div>"
     + "</div></div>",
@@ -337,8 +338,7 @@ function renderIndex(opts) {
   const rows = queue.list(opts.queue);
   const q = "?token=" + encodeURIComponent(opts.token);
   const head = "<h1>Freigabeliste</h1>"
-    + "<p class=\"meta\">" + rows.length + " Episode(en). Nichts davon wird veroeffentlicht; "
-    + "das Posten bleibt manuell.</p>";
+    + "<p class=\"meta\">" + rows.length + " Episode(en). Eine Freigabe kann die Buffer-Planung auslösen.</p>";
 
   if (!rows.length) {
     return page(opts, head + "<div class=\"card\"><p>Die Queue ist leer. "
@@ -375,7 +375,7 @@ function renderEpisode(opts, slug) {
     youtube: record.caption || "",
     instagram: record.caption || ""
   };
-  const hashtags = record.hashtags || {
+  const hashtags = Array.isArray(record.hashtags) ? { tiktok: record.hashtags } : record.hashtags || {
     tiktok: [],
     youtube: [],
     instagram: []
@@ -437,8 +437,6 @@ function renderEpisode(opts, slug) {
     + "<div class=\"card\"><h2>Caption</h2>"
     + "<div class=\"caption-grid\">"
     + "<div class=\"caption-card caption-tiktok\"><span class=\"platform-label\">TikTok</span><h3>TikTok</h3><pre>" + escapeHtml(captions.tiktok) + "</pre></div>"
-    + "<div class=\"caption-card caption-youtube\"><span class=\"platform-label\">YouTube Shorts</span><h3>YouTube Shorts</h3><pre>" + escapeHtml(captions.youtube) + "</pre></div>"
-    + "<div class=\"caption-card caption-instagram\"><span class=\"platform-label\">Instagram Reels</span><h3>Instagram Reels</h3><pre>" + escapeHtml(captions.instagram) + "</pre></div>"
     + "</div></div>"
     + "<div class=\"card\"><h2>Hashtags (" + hashtags.tiktok.length + ")</h2><div>" + tags + "</div></div>"
     + "<div class=\"card\"><h2>Angaben</h2><dl>" + facts + "</dl>"
@@ -562,6 +560,100 @@ const INDEX_OPTIONS = [0, 1, 2, 3, 4].map(function (value) {
   return "<option value=\"" + value + "\">die " + (value + 1) + ".</option>";
 }).join("");
 
+function dashboardData(opts) {
+  if (!fs.existsSync(opts.queue)) return [];
+  return fs.readdirSync(opts.queue).filter(validSlug).map(function (slug) {
+    try {
+      const file = path.join(opts.queue, slug, "episode.json");
+      const record = JSON.parse(fs.readFileSync(file, "utf8"));
+      return { slug: slug, record: record, modified: fs.statSync(file).mtimeMs,
+        video: fs.existsSync(path.join(opts.queue, slug, "clip.mp4")),
+        locked: fs.existsSync(path.join(opts.queue, slug, ".buffer-publish-lock")) };
+    } catch (_) { return null; }
+  }).filter(Boolean).sort(function (a, b) { return b.modified - a.modified; });
+}
+
+function dashboardStatus(item) {
+  const b = item.record.buffer || {};
+  if (b.state === "creating" || item.locked) return ["Prüfung nötig", "Buffer-Ergebnis unklar – vor erneutem Versuch in Buffer prüfen."];
+  if (b.state === "failed") return ["Fehler", b.error || "Verarbeitung fehlgeschlagen"];
+  if (b.postId) return ["In Buffer geplant", "TikTok-Veröffentlichung noch nicht bestätigt"];
+  if (b.state === "uploading_asset") return ["In Bearbeitung", "Video an Buffer übergeben"];
+  if (item.record.status === "freigegeben") return ["Freigegeben", "Noch nicht in Buffer bestätigt"];
+  if (item.record.status === "bereit") return ["Bereit", "Wartet auf Freigabe"];
+  return ["Prüfung nötig", "Technische Prüfung oder Artefakte fehlen"];
+}
+
+const PROCESS_DETAILS = [
+  { title: "Produktion", summary: "Täglich 19:00 · Mac-Zeit", paragraphs: [
+    "Der launchd-Agent com.mathemit.daily startet run-daily.sh täglich um 19:00 Uhr nach der lokalen Zeitzone des Macs. Der Mac, der angemeldete Benutzer und der Agent müssen verfügbar sein; das Dashboard überwacht den nächsten Lauf nicht live.",
+    "run-daily.sh lädt die lokale .env mit Node und startet weekly.js --daily --kein-server. Ein Lock in work/.weekly.lock verhindert parallele weekly-Läufe; Locks älter als 45 Minuten werden ersetzt. Der Tages-Seed tag-YYYY-MM-TT und die Hook-Rotation basieren auf dem UTC-Datum.",
+    "run-pipeline.js wählt Aufgaben anhand des Seeds, rendert Frames, montiert das MP4 und prüft es gegen die Frames. queue-episode.js speichert Clip, Caption, technische Belege und Prüfsummen in work/queue/<slug>/; freigegebene Episoden werden nicht überschrieben.",
+    "Protokolle liegen unter content-pipeline/work/logs/. Ein Fehler vor der Queue-Erstellung kann nur im Protokoll sichtbar sein, nicht als eigene Video-Karte."
+  ], docs: ["README.md", "WOCHENRUNBOOK.md", "MESSPROTOKOLL.md"] },
+  { title: "Prüfung & Freigabe", summary: "Automatisch bei bestandener Prüfung", paragraphs: [
+    "Die Pipeline prüft das gerenderte Video und vergleicht unter anderem Frame- und Clip-Belege. Die Queue erfasst Lücken, etwa fehlende Artefakte, fehlenden Aufgabenbezug oder inkonsistente Hashes.",
+    "auto-publish.js verlangt Status bereit, ein leeres gaps-Array, technical.verified=true, eine TikTok-Caption, clip.mp4 und eine gültige SHA-256-Prüfsumme. Die Datei wird erneut gehasht; nur bei Übereinstimmung wird releasedBy=automatisch gesetzt.",
+    "Diese technische Prüfung ist keine menschliche Qualitäts- oder Inhaltskontrolle. Ein automatischer Lauf wird über MATHEMIT_AUTO_PUBLISH=1 im Tages-Skript aktiviert; gewöhnliche weekly-Aufrufe bleiben davon getrennt."
+  ], docs: ["README.md", "MESSPROTOKOLL.md"] },
+  { title: "FTPS-Upload", summary: "Verschlüsselt zu World4You", paragraphs: [
+    "Nach der Freigabe prüft der Publisher FTP- und Buffer-Konfiguration sowie den TikTok-Kanal. curl lädt clip.mp4 per explizitem FTPS hoch: --ssl-reqd verlangt TLS, die Zertifikatsprüfung bleibt eingeschaltet. Benutzername und Passwort werden über curl-Standardeingabe übergeben, nicht als Argumente.",
+    "W4Y_FTP_PATH legt den FTP-Zielordner fest. Die öffentliche URL wird getrennt davon unter https://mapi.andybrandy.at/vid/tt/ gebildet; diese Zuordnung wurde für /mapi/vid/tt/ getestet. Ein zufälliger Dateinamenszusatz verhindert das Überschreiben anderer Uploads.",
+    "Die Datei ist über HTTPS öffentlich erreichbar und verbleibt auf dem Webspace. Der Publisher bereinigt sie nicht automatisch. Die .env wird vom Tagesdienst geladen, ist Git-ignoriert und kann trotzdem durch Synology Drive synchronisiert werden."
+  ], docs: ["BUFFER_AUTOMATION.md", "README.md"] },
+  { title: "Buffer & TikTok", summary: "Asset übernehmen und einplanen", paragraphs: [
+    "Nach jedem Tageslauf prüft schedule-backlog.js die gesamte lokale Queue und die belegten Buffer-Plätze. Standardmäßig werden höchstens zehn geplante Posts zugelassen und freie Plätze mit geprüften Videos gefüllt. Es werden höchstens zwei Posts pro Wiener Kalendertag für 13:00 und 19:30 eingeplant; bereits gesendete und geplante Beiträge zählen mit, soweit Buffer deren Zeitstempel liefert.",
+    "Der Publisher ermittelt über die Buffer-GraphQL-API die Organisation zum konfigurierten TikTok-Kanal. Anschließend fordert er uploads.buffer.com/uploads/url auf, die öffentliche MP4 als Asset zu importieren. Bei processing wird der Asset-Status mit zunehmendem Abstand abgefragt; nur ready wird für den Post verwendet.",
+    "createPost erhält Caption, Kanal-ID und Video-Asset-ID sowie schedulingType=automatic und mode=customScheduled mit dem ausgewählten Zeitpunkt. Post-ID, Asset-ID, URL, Kanal und dueAt werden atomar in episode.json gespeichert. Die manuelle Einzelfreigabe verwendet weiterhin Buffers Queue-Slots und beachtet die Zwei-pro-Tag-Regel nicht.",
+    "Eine lokale Sperre begrenzt parallele Aufrufe. Bei unklarer Antwort nach dem Post-Aufruf bleibt state=creating und die Sperre bestehen: vor einer erneuten Ausführung unbedingt Buffer auf einen vorhandenen Post prüfen. Das Dashboard zeigt lokale Momentaufnahmen, keinen aktuellen Buffer- oder TikTok-Livestatus.",
+    "Die Planung bestätigt weder eine erfolgreiche Veröffentlichung auf TikTok noch deren Zeitpunkt. Buffer und TikTok können die Veröffentlichung später ablehnen oder anders handhaben."
+  ], docs: ["BUFFER_AUTOMATION.md", "WOCHENRUNBOOK.md"] }
+];
+
+function processDetails(opts) {
+  const token = encodeURIComponent(opts.token);
+  return PROCESS_DETAILS.map(function (step, index) {
+    const docs = step.docs.map(function (file) {
+      return '<a href="/docs/' + encodeURIComponent(file) + '?token=' + token + '">' + escapeHtml(file) + '</a>';
+    }).join(' · ');
+    return '<dialog id="process-' + index + '" aria-labelledby="process-title-' + index + '"><div class="modal-head"><div><span class="dash-eyebrow">PROZESSSCHRITT 0' + (index + 1) + '</span><h2 id="process-title-' + index + '">' + escapeHtml(step.title) + '</h2></div><form method="dialog"><button class="modal-close" aria-label="Details schließen">×</button></form></div>'
+      + step.paragraphs.map(function (p) { return '<p>' + escapeHtml(p) + '</p>'; }).join("")
+      + '<h3>Dokumentation</h3><p class="doc-links">' + docs + '</p><form method="dialog"><button class="modal-done">Schließen</button></form></dialog>';
+  }).join("");
+}
+
+function renderDashboard(opts) {
+  const items = dashboardData(opts);
+  const cards = items.map(function (item) {
+    const r = item.record, status = dashboardStatus(item), due = r.buffer?.dueAt;
+    const link = "/dashboard/" + encodeURIComponent(item.slug) + "?token=" + encodeURIComponent(opts.token);
+    return '<a class="dash-item" href="' + link + '"><div><strong>' + escapeHtml(item.slug) + '</strong><span>'
+      + escapeHtml(r.source?.shownPrompt || "Video öffnen") + '</span></div><div class="dash-right"><b>' + escapeHtml(status[0]) + '</b><small>'
+      + escapeHtml(due ? "Buffer: " + new Date(due).toLocaleString("de-AT", { timeZone: "Europe/Vienna", dateStyle: "medium", timeStyle: "short" }) + " Uhr" : status[1]) + '</small></div></a>';
+  }).join("");
+  return '<section class="dash-hero"><div><div class="brand"><img src="/assets/logo.svg?token=' + encodeURIComponent(opts.token) + '" alt="Mathemit Eulenlogo"><span><strong>Mathemit</strong><small>andybrandy.at</small></span></div><span class="dash-eyebrow">TIKTOK · AUTOMATISIERUNG</span><h2>Deine Videowerkstatt</h2><p>Von der täglichen Produktion bis zur Planung – jeder Schritt auf einen Blick.</p></div><span class="dash-chip">Täglich · 19:00 Uhr</span></section>'
+    + '<section class="card dash-flow"><h2>So läuft die Kette</h2><p class="note">Wähle einen Schritt für technische Details und Dokumentation.</p><div class="dash-steps">' + PROCESS_DETAILS.map(function (step, index) { return '<button type="button" class="process-button" data-dialog="process-' + index + '" aria-haspopup="dialog"><b>0' + (index + 1) + '</b><strong>' + escapeHtml(step.title) + '</strong><small>' + escapeHtml(step.summary) + '</small><span>Details ansehen →</span></button>'; }).join("") + '</div><p class="note">Der Tagesdienst muss installiert und der Mac verfügbar sein. Buffer-Planung ist keine bestätigte TikTok-Veröffentlichung.</p></section>' + processDetails(opts)
+    + '<section class="card doc-section"><h2>Dokumentation</h2><p class="note">Lokale Projektdateien im Browser öffnen. Ältere Abschnitte können als historisch gekennzeichnet sein.</p>' + ["README.md", "BUFFER_AUTOMATION.md", "WOCHENRUNBOOK.md", "MESSPROTOKOLL.md"].map(function (file) { return '<a href="/docs/' + encodeURIComponent(file) + '?token=' + encodeURIComponent(opts.token) + '">' + escapeHtml(file) + '</a>'; }).join(' · ') + '</section>'
+    + '<section class="card dash-list"><div class="dash-list-head"><div><h2>Videos im Überblick</h2><p class="note">Ein Video auswählen, um Status, Caption und Prüfdaten zu sehen.</p></div><span class="dash-count">' + items.length + ' Videos</span></div>' + (cards || '<p>Noch keine Videos in der Queue.</p>') + '</section>';
+}
+
+function renderVideoDashboard(opts, slug) {
+  const item = dashboardData(opts).find(function (entry) { return entry.slug === slug; });
+  if (!item) throw Error("Episode nicht gefunden.");
+  const r = item.record, b = r.buffer || {}, status = dashboardStatus(item);
+  const due = b.dueAt ? new Date(b.dueAt).toLocaleString("de-AT", { timeZone: "Europe/Vienna", dateStyle: "full", timeStyle: "short" }) + " Uhr (Wien)" : "Noch nicht geplant";
+  const steps = [
+    ["Produktion", item.video ? "Video vorhanden" : "Video fehlt"],
+    ["Technische Prüfung", r.technical?.verified ? "Bestanden" : "Nicht bestätigt"],
+    ["Freigabe", r.status === "freigegeben" ? (r.releasedBy === "automatisch" ? "Automatisch freigegeben" : "Manuell freigegeben") : r.status],
+    ["FTPS-Upload", b.videoUrl ? "Upload-URL dokumentiert" : "Noch nicht bestätigt"],
+    ["Buffer", b.postId ? "Eingeplant · " + due : status[1]],
+    ["TikTok", "Veröffentlichung nicht automatisch geprüft"]
+  ];
+  const token = encodeURIComponent(opts.token);
+  return page(opts, '<div class="video-dash"><a class="back" href="/?token=' + token + '">← Zur Übersicht</a><div class="dash-title"><div><span class="dash-eyebrow">VIDEO-DASHBOARD · TIKTOK</span><h1>' + escapeHtml(slug) + '</h1><p>' + escapeHtml(r.source?.shownPrompt || "") + '</p></div><span class="dash-chip">' + escapeHtml(status[0]) + '</span></div><div class="detail-grid"><section class="card"><h2>Vorschau</h2>' + (item.video ? '<video controls preload="metadata" src="/v/' + encodeURIComponent(slug) + '?token=' + token + '"></video>' : '<p>Video fehlt.</p>') + '<h2>Caption</h2><pre>' + escapeHtml(r.captions?.tiktok || r.caption || "Keine Caption") + '</pre></section><div><section class="card"><h2>End-to-End-Status</h2><ol class="detail-steps">' + steps.map(function (s) { return '<li><strong>' + escapeHtml(s[0]) + '</strong><span>' + escapeHtml(s[1]) + '</span></li>'; }).join("") + '</ol></section><section class="card"><h2>Details & Hinweise</h2><p>' + escapeHtml(status[1]) + '</p>' + (b.error ? '<p class="unvollstaendig">' + escapeHtml(b.error) + '</p>' : '') + '<p>Buffer-Post: ' + escapeHtml(b.postId || "—") + '</p><p>Asset: ' + escapeHtml(b.assetId || "—") + '</p><p>Geplant: ' + escapeHtml(due) + '</p><a href="/e/' + encodeURIComponent(slug) + '?token=' + token + '">Technische Details und manuelle Freigabe →</a></section></div></div></div>', "studio");
+}
+
 function renderStudio(opts) {
   const tokenQuery = "token=" + encodeURIComponent(opts.token);
   const body = [
@@ -605,6 +697,8 @@ function renderStudio(opts) {
     /* Der zweite Weg je Warteschlangen-Eintrag, kleiner als der Clip-Name. */
     "a.mini{font-size:13px;color:var(--muted);margin-left:6px}",
     "</style></head><body>",
+    renderDashboard(opts),
+    "<details class=\"card\"><summary>Produktion manuell steuern &amp; Protokoll anzeigen</summary>",
     "<header><h1>Mathemit — Videowerkstatt</h1>",
     "<span class=\"pill\" id=\"state\"></span></header>",
     "<div class=\"grid\"><div>",
@@ -638,8 +732,9 @@ function renderStudio(opts) {
     "</div></div>",
     "<script>",
     "var TOKEN=" + JSON.stringify(opts.token) + ";",
+    "document.querySelectorAll('[data-dialog]').forEach(function(button){button.addEventListener('click',function(){document.getElementById(button.dataset.dialog).showModal();});});",
     studioScript(),
-    "</script>"
+    "</script></details>"
   ].join("");
   /* Die Werkstatt nutzt page(), damit die Navigation aus derselben Quelle
      kommt wie auf den Freigabeseiten. Ihr eigenes CSS steht als erster
@@ -723,8 +818,26 @@ function createServer(opts) {
     }
 
     try {
+      if (req.method === "GET" && url.pathname === "/assets/logo.svg") {
+        const logo = fs.readFileSync(path.join(__dirname, "..", "logo.svg"));
+        res.writeHead(200, { "Content-Type": "image/svg+xml", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
+        res.end(logo);
+        return;
+      }
+      if (req.method === "GET" && url.pathname.startsWith("/docs/")) {
+        const name = decodeURIComponent(url.pathname.slice(6));
+        const allowed = ["README.md", "BUFFER_AUTOMATION.md", "WOCHENRUNBOOK.md", "MESSPROTOKOLL.md"];
+        if (!allowed.includes(name)) { res.writeHead(404); res.end("Dokument nicht gefunden"); return; }
+        const content = fs.readFileSync(path.join(__dirname, name), "utf8");
+        sendHtml(res, 200, page(opts, '<main class="doc-page"><a href="/?token=' + encodeURIComponent(opts.token) + '">← Zur Werkstatt</a><h1>' + escapeHtml(name) + '</h1><p>Lokale Markdown-Datei als Text. Einzelne Abschnitte können historisch sein.</p><pre>' + escapeHtml(content) + '</pre></main>', "studio"));
+        return;
+      }
       if (req.method === "GET" && url.pathname === "/") {
         sendHtml(res, 200, opts.open ? renderStudio(opts) : renderIndex(opts));
+        return;
+      }
+      if (req.method === "GET" && url.pathname.startsWith("/dashboard/")) {
+        sendHtml(res, 200, renderVideoDashboard(opts, decodeURIComponent(url.pathname.slice(11))));
         return;
       }
       /*
@@ -799,8 +912,25 @@ function createServer(opts) {
          * der Kommandozeile. Der Server kann also nichts freigeben, was das
          * Skript nicht auch freigeben wuerde.
          */
-        const record = queue.release(episodeDir(opts, slug));
-        sendHtml(res, 200, renderEpisode(opts, record.slug));
+        const dir = episodeDir(opts, slug);
+        const record = queue.release(dir);
+
+        /* Paket 4.1 — Nach Freigabe automatisch an Buffer übergeben.
+         * Das Publishing-Skript lädt die MP4 per FTP hoch und ruft die
+         * Buffer API auf. Umgebungsvariablen werden durchgereicht. */
+        const publishResult = spawn(process.execPath, [
+          path.join(__dirname, "scripts", "publish-to-buffer.js"),
+          dir
+        ], {
+          env: process.env,
+          stdio: "ignore"
+        });
+        publishResult.on("error", function (error) { console.error("Publish-Start fehlgeschlagen: " + error.message); });
+        const publishHtml = "<p>Buffer-Übertragung gestartet. Status im Video-Dashboard aktualisieren.</p>";
+
+        let html = renderEpisode(opts, record.slug);
+        html = html.replace("</body>", publishHtml + "</body>");
+        sendHtml(res, 200, html);
         return;
       }
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
@@ -838,8 +968,7 @@ function main() {
     localAddresses().forEach(function (address) {
       process.stdout.write("  http://" + address + ":" + opts.port + "/?token=" + opts.token + "  (Handy im WLAN)\n");
     });
-    process.stdout.write("\nNur im eigenen Netz verwenden. Nichts wird veroeffentlicht; "
-      + "das Posten bleibt manuell. Beenden mit Strg-C.\n\n");
+    process.stdout.write("\nNur im eigenen Netz verwenden. Freigabe kann Buffer-Planung auslösen. Beenden mit Strg-C.\n\n");
   });
   server.on("error", function (error) {
     process.stderr.write("FEHLER: " + error.message + "\n");

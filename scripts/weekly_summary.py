@@ -5,7 +5,7 @@ HF_TOKEN = os.getenv('HF_API_TOKEN')
 REPO = os.getenv('GITHUB_REPOSITORY')  # z. B. "andysbrandy/mathemit"
 
 def gh_get(url):
-    r = requests.get(url, headers={'Authorization': f'token {GH_TOKEN}', 'Accept': 'application/vnd.github+json'})
+    r = requests.get(url, headers={'Authorization': f'token {GH_TOKEN}', 'Accept': 'application/vnd.github+json'}, timeout=30)
     r.raise_for_status()
     return r.json()
 
@@ -154,6 +154,32 @@ def hf_query(prompt):
                        "Loesung A: HF-Account -> settings/inference-providers -> Provider aktivieren. "
                        f"Letzter HF-Fehler: {last_err}")
 
+def openrouter_query(prompt):
+    key = os.getenv('OPENROUTER_API_KEY')
+    if not key:
+        print('OPENROUTER_API_KEY fehlt; Notfallbericht wird erstellt.')
+        return None
+    for attempt in range(2):
+        try:
+            response = requests.post('https://openrouter.ai/api/v1/chat/completions',
+                headers={'Authorization': f'Bearer {key}'},
+                json={'model': 'openrouter/free', 'messages': [{'role': 'user', 'content': prompt}], 'max_tokens': 1000},
+                timeout=90)
+            if response.ok:
+                content = extract_chat_content(response)
+                if isinstance(content, str) and content.strip():
+                    return content.strip()
+            else:
+                print('OpenRouter HTTP:', response.status_code)
+                if response.status_code not in (408, 429) and response.status_code < 500:
+                    break
+        except requests.RequestException as e:
+            print('OpenRouter Fehler:', type(e).__name__)
+        if attempt == 0:
+            import time
+            time.sleep(2)
+    return None
+
 def create_summary_issue(title, body):
     # 4. Benachrichtigungs-Issue mit Zuweisung (GitHub mailt dem Owner automatisch)
     owner = REPO.split('/')[0]
@@ -173,9 +199,16 @@ def main():
 
     # 1. Feedback-Issues der letzten 7 Tage holen (Label-ODER-Titel-Filter,
     #    da GitHub beim Issue-Erstellen ohne existierendes Label das Label still verwirft)
-    issues = [i for i in gh_get(f'https://api.github.com/repos/{REPO}/issues?state=all&since={week_ago}T00:00:00Z')
-              if any(l.get('name') == 'feedback' for l in i.get('labels', []))
-              or i.get('title', '').lower().startswith('feedback')]
+    issues = []
+    page = 1
+    while True:
+        batch = gh_get(f'https://api.github.com/repos/{REPO}/issues?state=all&since={week_ago}T00:00:00Z&per_page=100&page={page}')
+        issues.extend(i for i in batch if not i.get('pull_request') and
+                      (any(l.get('name') == 'feedback' for l in i.get('labels', []))
+                       or i.get('title', '').lower().startswith('feedback')))
+        if len(batch) < 100:
+            break
+        page += 1
 
     feedback_texts = []
     for issue in issues:
@@ -186,9 +219,6 @@ def main():
             feedback_texts.append(f"- Aufgabe: {q[:80]} | Feedback: {fb[:200]}")
         except Exception:
             feedback_texts.append(f"- (rohes Issue) {issue.get('title','')}")
-
-    if not feedback_texts:
-        feedback_texts.append('(kein Feedback diese Woche)')
 
     # 2. EIN verdichteter Prompt an die kostenlose KI
     prompt = f"""Du bist ein pädagogischer Assistent fuer eine Mathe-Lern-App. Erstelle eine Wochen-Zusammenfassung des Nutzer-Feedbacks mit EXAKT diesen vier Abschnitten:
@@ -206,12 +236,13 @@ Ein fertiger, kopierbarer Entwicklungsauftrag (max. 10 Zeilen) fuer einen KI-Cod
 Anzahl Feedbacks: {len(feedback_texts)}
 
 --- Nutzer-Feedback der Woche ---
-""" + "\n".join(feedback_texts[:30])
+""" + ("\n".join(feedback_texts[:30]) or '(kein Feedback diese Woche)')
 
-    summary = hf_query(prompt)
+    summary = openrouter_query(prompt)
     if not summary or not summary.strip():
-        print("FEHLER: KI lieferte leere Summary - keine Summary-Datei geschrieben.")
-        return
+        summary = "## ⚠️ Ohne KI-Auswertung\n\nDer KI-Dienst war nicht verfügbar. Das Feedback wurde nicht automatisch analysiert.\n\n" + ("\n".join(feedback_texts) or "Kein Feedback diese Woche.")
+    if len(feedback_texts) > 30:
+        summary += f"\n\nHinweis: Nur 30 von {len(feedback_texts)} Feedbacks wurden an die KI übergeben."
 
     # 3. Summary-Datei schreiben
     os.makedirs('feedback', exist_ok=True)
@@ -222,11 +253,28 @@ Anzahl Feedbacks: {len(feedback_texts)}
         f.write(f"Erstellt: {datetime.datetime.now().isoformat()} | Feedback-Issues: {len(feedback_texts)}\n\n")
         f.write(summary + "\n")
 
-    # 4. Benachrichtigungs-Issue (GitHub mailt dem Owner automatisch bei Zuweisung)
-    issue_body = f"Automatische Wochenauswertung der Feedback-Issues.\n\nDie fertige Zusammenfassung inkl. Entwicklungsprompt liegt in `{out_file}`.\n\n---\n\n{summary[:2000]}"
-    issue = create_summary_issue(f"📊 Wochenbericht {week_tag} – Entwicklungsprompt fertig", issue_body)
-    send_email('📊 Wochenbericht ' + week_tag + ' – Entwicklungsprompt fertig', issue_body)
     print(f"Summary geschrieben: {out_file}")
+
+def notify():
+    today = datetime.date.today()
+    week_tag = f"{today.isocalendar()[0]}-W{today.isocalendar()[1]:02d}"
+    out_file = f"feedback/{week_tag}_summary.md"
+    with open(out_file, encoding='utf-8') as f:
+        summary = f.read()
+    prefix = f"📊 Wochenbericht {week_tag}"
+    page = 1
+    while True:
+        batch = gh_get(f'https://api.github.com/repos/{REPO}/issues?state=all&per_page=100&page={page}')
+        if any(not i.get('pull_request') and i.get('title', '').startswith(prefix) for i in batch):
+            print('Wochenbericht-Issue existiert bereits; keine erneute Benachrichtigung.')
+            return
+        if len(batch) < 100:
+            break
+        page += 1
+    # Benachrichtigungs-Issue (GitHub mailt je nach Einstellungen bei Zuweisung)
+    issue_body = f"Automatischer Wochenbericht der Feedback-Issues in `{out_file}`.\n\n---\n\n{summary[:2000]}"
+    issue = create_summary_issue(f"📊 Wochenbericht {week_tag} – Feedback-Auswertung", issue_body)
+    send_email('📊 Wochenbericht ' + week_tag + ' – Feedback-Auswertung', issue_body)
     print(f"Benachrichtigungs-Issue erstellt: #{issue.get('number')}")
 
 def send_email(subject, body):
@@ -235,8 +283,9 @@ def send_email(subject, body):
     if not key or not to:
         print('Mail uebersprungen (RESEND_API_KEY oder MAIL_TO nicht gesetzt).')
         return
-    r = requests.post('https://api.resend.com/emails', headers={'Authorization': 'Bearer ' + key}, json={'from': 'onboarding@resend.dev', 'to': [to], 'subject': subject, 'text': body})
-    print('Resend-Mail:', r.status_code, str(r.text)[:300])
+    r = requests.post('https://api.resend.com/emails', headers={'Authorization': 'Bearer ' + key}, json={'from': 'onboarding@resend.dev', 'to': [to], 'subject': subject, 'text': body}, timeout=30)
+    r.raise_for_status()
+    print('Resend hat die Mail angenommen; Zustellung nicht bestätigt.')
 
 def ensure_assignee(issue):
     owner = REPO.split('/')[0]
@@ -245,5 +294,7 @@ def ensure_assignee(issue):
         print('Zuweisung:', r2.status_code, str(r2.json())[:160])
     return issue
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) != 2 or sys.argv[1] not in ('report', 'notify'):
+        sys.exit('Aufruf: weekly_summary.py report|notify')
+    main() if sys.argv[1] == 'report' else notify()
 

@@ -24,6 +24,7 @@
     "test:video": "node test/runs.js video",
     "test:pipeline": "node test/runs.js pipeline",
     "test:weekly": "node test/weekly.test.js",
+    "test:refill": "node test/schedule-backlog.test.js",
     "test:queue": "node test/runs.js queue",
     "test:review": "node test/runs.js review",
     "test:unit": "node test/select-exercises.test.js",

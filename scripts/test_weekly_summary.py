@@ -29,6 +29,7 @@ class WeeklyTests(unittest.TestCase):
         with patch.dict(os.environ, {'OPENROUTER_API_KEY': 'fake'}), patch.object(weekly.requests, 'post', return_value=response) as post, patch('time.sleep'), patch('builtins.print') as output:
             self.assertIsNone(weekly.openrouter_query('test'))
         self.assertEqual(post.call_count, 2)
+        self.assertEqual([call.kwargs['json']['max_tokens'] for call in post.call_args_list], [4000, 8000])
         logs = str(output.call_args_list)
         self.assertIn('finish_reason=length', logs)
         self.assertNotIn('do-not-log', logs)
@@ -39,6 +40,27 @@ class WeeklyTests(unittest.TestCase):
             self.assertIsNone(weekly.openrouter_query('test'))
         self.assertEqual(post.call_count, 1)
         self.assertNotIn('secret response', str(output.call_args_list))
+
+    def test_truncated_text_is_not_accepted(self):
+        response = Mock(ok=True)
+        response.json.return_value = {'model': 'example/free', 'usage': {'completion_tokens': 4000}, 'choices': [{'message': {'content': 'unvollständig'}, 'finish_reason': 'length'}]}
+        with patch.dict(os.environ, {'OPENROUTER_API_KEY': 'fake'}), patch.object(weekly.requests, 'post', return_value=response), patch('time.sleep'):
+            self.assertIsNone(weekly.openrouter_query('test'))
+
+    def test_existing_success_report_not_overwritten_by_fallback(self):
+        with tempfile.TemporaryDirectory() as temp:
+            old = os.getcwd()
+            try:
+                os.chdir(temp)
+                today = weekly.datetime.date.today().isocalendar()
+                path = Path('feedback') / f'{today[0]}-W{today[1]:02d}_summary.md'
+                path.parent.mkdir()
+                path.write_text('Bestehender Bericht', encoding='utf-8')
+                with patch.object(weekly, 'gh_get', return_value=[]), patch.object(weekly, 'openrouter_query', return_value=None):
+                    weekly.main()
+                self.assertEqual(path.read_text(encoding='utf-8'), 'Bestehender Bericht')
+            finally:
+                os.chdir(old)
 
     def test_assignment_failure_is_nonfatal(self):
         response = Mock(ok=False, status_code=403)

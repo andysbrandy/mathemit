@@ -159,24 +159,35 @@ def openrouter_query(prompt):
     if not key:
         print('OPENROUTER_API_KEY fehlt; Notfallbericht wird erstellt.')
         return None
+    max_tokens = 4000
     for attempt in range(2):
         try:
             response = requests.post('https://openrouter.ai/api/v1/chat/completions',
                 headers={'Authorization': f'Bearer {key}'},
-                json={'model': 'openrouter/free', 'messages': [{'role': 'user', 'content': prompt}], 'max_tokens': 1000},
+                json={'model': 'openrouter/free', 'messages': [{'role': 'user', 'content': prompt}], 'max_tokens': max_tokens},
                 timeout=90)
             if response.ok:
                 try:
                     data = response.json()
                     choice = data['choices'][0]
                     content = choice['message'].get('content')
-                    if isinstance(content, str) and content.strip():
+                    model = data.get('model', '')
+                    if not isinstance(model, str) or not re.fullmatch(r'[A-Za-z0-9._:/-]{1,120}', model):
+                        model = 'unbekannt'
+                    usage = data.get('usage') or {}
+                    if not isinstance(usage, dict):
+                        usage = {}
+                    counts = ', '.join(f'{name}={usage[name]}' for name in ('prompt_tokens', 'completion_tokens', 'total_tokens') if type(usage.get(name)) is int and 0 <= usage[name] <= 10000000)
+                    print(f'OpenRouter: Modell={model}, max_tokens={max_tokens}, {counts or "Tokenverbrauch unbekannt"}.')
+                    finish = choice.get('finish_reason')
+                    if isinstance(content, str) and content.strip() and finish != 'length':
                         print('OpenRouter: verwertbare Textantwort erhalten.')
                         return content.strip()
-                    finish = choice.get('finish_reason')
                     # Whitelist only: never print provider payloads, prompts or tokens.
                     finish = finish if finish in ('stop', 'length', 'content_filter', 'tool_calls', 'error') else 'unbekannt'
-                    print(f'OpenRouter: leere oder nicht-textuelle Antwort (finish_reason={finish}, Versuch {attempt + 1}/2).')
+                    print(f'OpenRouter: leere, unvollstaendige oder nicht-textuelle Antwort (finish_reason={finish}, Versuch {attempt + 1}/2).')
+                    if finish == 'length':
+                        max_tokens = 8000
                 except (ValueError, KeyError, IndexError, TypeError, AttributeError):
                     print(f'OpenRouter: ungueltiges Antwortformat (Versuch {attempt + 1}/2).')
             else:
@@ -259,6 +270,11 @@ Anzahl Feedbacks: {len(feedback_texts)}
     os.makedirs('feedback', exist_ok=True)
     week_tag = f"{today.isocalendar()[0]}-W{iso_week:02d}"
     out_file = f"feedback/{week_tag}_summary.md"
+    if '## ⚠️ Ohne KI-Auswertung' in summary and os.path.exists(out_file):
+        with open(out_file, encoding='utf-8') as existing:
+            if '## ⚠️ Ohne KI-Auswertung' not in existing.read():
+                print('Vorhandener KI-Bericht bleibt erhalten; Notfallbericht nicht überschrieben.')
+                return
     with open(out_file, 'w', encoding='utf-8') as f:
         f.write(f"# 📊 Wochen-Feedback-Bericht {week_tag}\n\n")
         f.write(f"Erstellt: {datetime.datetime.now().isoformat()} | Feedback-Issues: {len(feedback_texts)}\n\n")
@@ -309,7 +325,15 @@ def ensure_assignee(issue):
             print('WARNUNG: Issue-Zuweisung fehlgeschlagen; Mailversand wird trotzdem versucht.')
     return issue
 if __name__ == '__main__':
-    if len(sys.argv) != 2 or sys.argv[1] not in ('report', 'notify'):
-        sys.exit('Aufruf: weekly_summary.py report|notify')
-    main() if sys.argv[1] == 'report' else notify()
+    if len(sys.argv) != 2 or sys.argv[1] not in ('report', 'notify', 'diagnose'):
+        sys.exit('Aufruf: weekly_summary.py report|notify|diagnose')
+    if sys.argv[1] == 'diagnose':
+        result = openrouter_query('Antworte auf Deutsch mit einem kurzen Satz: Was ist zwei plus zwei?')
+        if not result:
+            sys.exit('Diagnose fehlgeschlagen: keine vollständige Textantwort.')
+        print('Diagnose erfolgreich: vollständige Textantwort erhalten.')
+    elif sys.argv[1] == 'report':
+        main()
+    else:
+        notify()
 

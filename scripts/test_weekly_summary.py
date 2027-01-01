@@ -23,6 +23,29 @@ class WeeklyTests(unittest.TestCase):
         with patch.dict(os.environ, {'OPENROUTER_API_KEY': 'fake'}), patch.object(weekly.requests, 'post', return_value=response), patch('time.sleep'):
             self.assertIsNone(weekly.openrouter_query('test'))
 
+    def test_empty_response_retries_without_exposing_payload(self):
+        response = Mock(ok=True)
+        response.json.return_value = {'choices': [{'message': {'content': None}, 'finish_reason': 'length'}], 'private': 'do-not-log'}
+        with patch.dict(os.environ, {'OPENROUTER_API_KEY': 'fake'}), patch.object(weekly.requests, 'post', return_value=response) as post, patch('time.sleep'), patch('builtins.print') as output:
+            self.assertIsNone(weekly.openrouter_query('test'))
+        self.assertEqual(post.call_count, 2)
+        logs = str(output.call_args_list)
+        self.assertIn('finish_reason=length', logs)
+        self.assertNotIn('do-not-log', logs)
+
+    def test_http_unauthorized_does_not_retry_or_log_body(self):
+        response = Mock(ok=False, status_code=401, text='secret response')
+        with patch.dict(os.environ, {'OPENROUTER_API_KEY': 'fake'}), patch.object(weekly.requests, 'post', return_value=response) as post, patch('builtins.print') as output:
+            self.assertIsNone(weekly.openrouter_query('test'))
+        self.assertEqual(post.call_count, 1)
+        self.assertNotIn('secret response', str(output.call_args_list))
+
+    def test_assignment_failure_is_nonfatal(self):
+        response = Mock(ok=False, status_code=403)
+        issue = {'number': 25, 'assignees': []}
+        with patch.object(weekly, 'REPO', 'owner/repo'), patch.object(weekly, 'GH_TOKEN', 'fake'), patch.object(weekly.requests, 'post', return_value=response):
+            self.assertEqual(weekly.ensure_assignee(issue), issue)
+
     def test_fallback_zero_and_pagination(self):
         with tempfile.TemporaryDirectory() as temp:
             old = os.getcwd()

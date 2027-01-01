@@ -166,18 +166,29 @@ def openrouter_query(prompt):
                 json={'model': 'openrouter/free', 'messages': [{'role': 'user', 'content': prompt}], 'max_tokens': 1000},
                 timeout=90)
             if response.ok:
-                content = extract_chat_content(response)
-                if isinstance(content, str) and content.strip():
-                    return content.strip()
+                try:
+                    data = response.json()
+                    choice = data['choices'][0]
+                    content = choice['message'].get('content')
+                    if isinstance(content, str) and content.strip():
+                        print('OpenRouter: verwertbare Textantwort erhalten.')
+                        return content.strip()
+                    finish = choice.get('finish_reason')
+                    # Whitelist only: never print provider payloads, prompts or tokens.
+                    finish = finish if finish in ('stop', 'length', 'content_filter', 'tool_calls', 'error') else 'unbekannt'
+                    print(f'OpenRouter: leere oder nicht-textuelle Antwort (finish_reason={finish}, Versuch {attempt + 1}/2).')
+                except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+                    print(f'OpenRouter: ungueltiges Antwortformat (Versuch {attempt + 1}/2).')
             else:
-                print('OpenRouter HTTP:', response.status_code)
+                print(f'OpenRouter HTTP {response.status_code} (Versuch {attempt + 1}/2).')
                 if response.status_code not in (408, 429) and response.status_code < 500:
                     break
         except requests.RequestException as e:
-            print('OpenRouter Fehler:', type(e).__name__)
+            print(f'OpenRouter Netzwerkfehler: {type(e).__name__} (Versuch {attempt + 1}/2).')
         if attempt == 0:
             import time
             time.sleep(2)
+    print('OpenRouter: keine verwertbare Antwort; Notfallbericht folgt.')
     return None
 
 def create_summary_issue(title, body):
@@ -186,7 +197,7 @@ def create_summary_issue(title, body):
     r = requests.post(
         f'https://api.github.com/repos/{REPO}/issues',
         headers={'Authorization': f'token {GH_TOKEN}', 'Accept': 'application/vnd.github+json'},
-        json={'title': title, 'body': body, 'labels': ['wochenbericht'], 'assignees': [owner]}
+        json={'title': title, 'body': body, 'labels': ['wochenbericht'], 'assignees': [owner]}, timeout=30
     )
     r.raise_for_status()
     issue = r.json()
@@ -217,8 +228,8 @@ def main():
             fb = payload.get('feedback', '')
             q = payload.get('exercise', {}).get('question', '')
             feedback_texts.append(f"- Aufgabe: {q[:80]} | Feedback: {fb[:200]}")
-        except Exception:
-            feedback_texts.append(f"- (rohes Issue) {issue.get('title','')}")
+        except (ValueError, TypeError, AttributeError):
+            feedback_texts.append(f"- {issue.get('title', '')} | Feedback: {str(issue.get('body') or '')[:500]}")
 
     # 2. EIN verdichteter Prompt an die kostenlose KI
     prompt = f"""Du bist ein pädagogischer Assistent fuer eine Mathe-Lern-App. Erstelle eine Wochen-Zusammenfassung des Nutzer-Feedbacks mit EXAKT diesen vier Abschnitten:
@@ -290,8 +301,12 @@ def send_email(subject, body):
 def ensure_assignee(issue):
     owner = REPO.split('/')[0]
     if not issue.get('assignees'):
-        r2 = requests.post('https://api.github.com/repos/' + REPO + '/issues/' + str(issue.get('number')) + '/assignees', headers={'Authorization': 'token ' + GH_TOKEN, 'Accept': 'application/vnd.github+json'}, json={'assignees': [owner]})
-        print('Zuweisung:', r2.status_code, str(r2.json())[:160])
+        try:
+            r2 = requests.post('https://api.github.com/repos/' + REPO + '/issues/' + str(issue.get('number')) + '/assignees', headers={'Authorization': 'token ' + GH_TOKEN, 'Accept': 'application/vnd.github+json'}, json={'assignees': [owner]}, timeout=30)
+            if not r2.ok:
+                print(f'WARNUNG: Issue-Zuweisung fehlgeschlagen (HTTP {r2.status_code}); GH_TOKEN-Berechtigungen prüfen. Mailversand wird trotzdem versucht.')
+        except requests.RequestException:
+            print('WARNUNG: Issue-Zuweisung fehlgeschlagen; Mailversand wird trotzdem versucht.')
     return issue
 if __name__ == '__main__':
     if len(sys.argv) != 2 or sys.argv[1] not in ('report', 'notify'):

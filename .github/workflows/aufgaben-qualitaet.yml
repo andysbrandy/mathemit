@@ -1,0 +1,28 @@
+name: Aufgaben-Qualitaet
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pruefung:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Wanderaufgaben Fakten, Sprache und Mathematik
+        run: node scripts/test-wanderaufgaben.js
+      - name: Generatoren und Schnittstellen
+        run: node scripts/check-generator-surfaces.js
+      - name: Lagebeziehungen
+        run: node scripts/test-lagebeziehungen.js
+      - name: Kreisdiagramm Mathematik und Darstellung
+        run: node scripts/test-kreisdiagramm.js
+      - name: Körpergrafiken
+        run: node scripts/test-koerper-grafik.js
+      - name: Konsistenz aller Generatoren
+        run: node scripts/konsistenz-check.js

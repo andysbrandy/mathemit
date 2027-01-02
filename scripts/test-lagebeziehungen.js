@@ -147,7 +147,7 @@ DIFFS.forEach(function (diff) {
         fail("TYP2-SVG diff=" + diff + " #" + i + ": senkrechte Strecke PF fehlt");
       // Geometrie: Abstand im Bild (8 px = 1 cm) muss zur Antwort passen.
       var Pg = circles[0];
-      var gLinie2 = lines.filter(function (l) { return l.y1 === l.y2; })[0];
+      var gLinie2 = lines.filter(function (l) { return l.y1 === l.y2 && l.y1 === 160; })[0];
       if (gLinie2) {
         var pxAbstand = Math.abs(gLinie2.y1 - Pg.y);
         if (Math.abs(pxAbstand / 8 - ex.answer) > 0.01)

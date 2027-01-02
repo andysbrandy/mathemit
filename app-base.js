@@ -209,12 +209,13 @@
 
   /* Schematischer Quader/Würfel in Kavalierprojektion (Vorder-, Deck- und Seitenfläche) */
   function boxFigureSVG(l,b,h, color, soft, isCube){
-    var scale = Math.min(150/Math.max(l,h,6), 12);
-    var w = l*scale, hh = h*scale;
-    var dep = Math.min(b*scale*0.55, 55); // gestauchte Tiefe für die Optik, feste Obergrenze
     var ang = 32*Math.PI/180;
+    // Schema proportional an das Zeichenfeld anpassen, auch bei 1 cm Kantenlänge.
+    var scale = Math.min(170/(l+b*0.55*Math.cos(ang)), 130/(h+b*0.55*Math.sin(ang)));
+    var w = l*scale, hh = h*scale;
+    var dep = b*scale*0.55;
     var ddx = dep*Math.cos(ang), ddy = -dep*Math.sin(ang);
-    var x0 = 62, y0 = 150-hh; // front-top-left als Referenz -> unten ausrichten
+    var x0 = (300-w-ddx)/2, y0 = 170-hh;
     var FTL={x:x0,y:y0}, FTR={x:x0+w,y:y0}, FBR={x:x0+w,y:y0+hh}, FBL={x:x0,y:y0+hh};
     var BTL={x:FTL.x+ddx,y:FTL.y+ddy}, BTR={x:FTR.x+ddx,y:FTR.y+ddy}, BBR={x:FBR.x+ddx,y:FBR.y+ddy};
 
@@ -3463,7 +3464,7 @@
     var pts=[{x:x0,y:y0},{x:x0+w,y:y0},{x:x0+w,y:y0+h},{x:x0,y:y0+h}];
     var svg = polygonSVG(pts,{color:COLORS.textaufgabe.main, soft:COLORS.textaufgabe.soft, sideLabels:[l+" m", b+" m", l+" m", b+" m"], labelOffset:16});
     var ex = baseEx("textaufgabe","textaufgabe");
-    ex.question = "Die Sehenswürdigkeit \""+bauwerk+"\" in "+stadt+" hat einen rechteckigen Vorplatz: "+l+" m lang und "+b+" m breit. Berechne die Fläche des Vorplatzes.";
+    ex.question = "Für eine fiktive Rechenaufgabe stellen wir uns bei \""+bauwerk+"\" in "+stadt+" einen rechteckigen Vorplatz vor: "+l+" m lang und "+b+" m breit. Berechne die Fläche des Vorplatzes.";
     ex.hint = "Rechteck: A = Länge · Breite.";
     ex.svg=svg; ex.badge="Alltag · "+stadt; ex.badgeColor=COLORS.textaufgabe.main;
     ex.inputType="number"; ex.unit="m²";
@@ -3532,17 +3533,19 @@ function genKreisdiagramm(diff){
     var large = sectorAng > 180 ? 1 : 0;
     var a0 = (cumAngle - 90)*Math.PI/180;
     var a1 = (cumAngle + sectorAng - 90)*Math.PI/180;
-    var x1 = 150 + 75*Math.cos(a0); var y1 = 100 + 75*Math.sin(a0);
-    var x2 = 150 + 75*Math.cos(a1); var y2 = 100 + 75*Math.sin(a1);
+    var x1 = 85 + 65*Math.cos(a0); var y1 = 105 + 65*Math.sin(a0);
+    var x2 = 85 + 65*Math.cos(a1); var y2 = 105 + 65*Math.sin(a1);
     var fill = i===qIdx ? sectorColors[i] : lightenColor(sectorColors[i], 45);
     var strokeWidth = i===qIdx ? 3 : 2;
-    svg += "<path d=\"M150 100 L"+Math.round(x1)+" "+Math.round(y1)+" A75 75 0 "+large+" 1 "+Math.round(x2)+" "+Math.round(y2)+" Z\" "
+    svg += "<path d=\"M85 105 L"+Math.round(x1)+" "+Math.round(y1)+" A65 65 0 "+large+" 1 "+Math.round(x2)+" "+Math.round(y2)+" Z\" "
       + "fill=\""+fill+"\" stroke=\"var(--ink)\" stroke-width=\""+strokeWidth+"\"/>";
     cumAngle += sectorAng;
   }
-  svg += "<circle cx=\"150\" cy=\"100\" r=\"10\" fill=\"var(--ink)\"/>";
-  svg += "<text class=\"dim-label\" x=\"150\" y=\"200\" text-anchor=\"middle\">"
-    + focus + ": " + focusCount + " / " + total + "</text>";
+  for(i=0; i<n; i++){
+    var legendColor = i===qIdx ? sectorColors[i] : lightenColor(sectorColors[i],45);
+    svg += '<rect x="160" y="'+(35+i*30)+'" width="12" height="12" fill="'+legendColor+'" stroke="var(--ink)"/>';
+    svg += '<text class="dim-label" x="178" y="'+(46+i*30)+'">'+items[i]+': '+counts[i]+'</text>';
+  }
   svg += "</svg>";
   var ex = baseEx("diagramm","kreisdiagramm");
   ex.svg = svg;
@@ -3569,7 +3572,7 @@ function genKreisdiagramm(diff){
     ex.inputType = "number"; ex.unit = "%"; ex.tolerance = 0;
     ex.explanation = focus+" : "+total+" = "+(focusCount/total)+" = "+ex.answer+" % relative Häufigkeit.";
   } else if(typ==="relativBruch"){
-    var zaehler = focusCount; var nenner = 100; var g = gcd(zaehler, nenner);
+    var zaehler = focusCount; var nenner = total; var g = gcd(zaehler, nenner);
     ex.answer = (zaehler/g) + "/" + (nenner/g);
     function bruchWert(str){
       var p = String(str).split("/");
@@ -3586,8 +3589,8 @@ function genKreisdiagramm(diff){
     }
     for(i=0; i<n; i++){
       if(i===qIdx) continue;
-      var zz = counts[i], gg = gcd(zz,100);
-      var cand = [(zz/gg)+"/"+(100/gg), zz+"/"+100, (zz/5)+"/20"];
+      var zz = counts[i], gg = gcd(zz,total);
+      var cand = [(zz/gg)+"/"+(total/gg), zz+"/"+total];
       for(var c=0; c<cand.length; c++) addDistrakt(cand[c]);
     }
     var extra = ["1/2","1/4","1/5","3/4","2/3","1/10","3/5","2/5","4/5","3/10","7/10","1/20"];
@@ -3609,7 +3612,7 @@ function genKreisdiagramm(diff){
     ex.hint = "Vergleiche die Anteile: Die Kategorie mit der größten Anzahl hat auch den größten Anteil.";
     ex.badge = "Diagramm · Vergleich";
     ex.inputType = "mc"; ex.choices = opts2; ex.correctIndex = correctIndex2;
-    ex.explanation = ex.answer+" hat "+counts[maxIdx]+" von "+total+" = "+(counts[maxIdx]/total)+" % – die größte relative Häufigkeit.";
+    ex.explanation = ex.answer+" hat "+counts[maxIdx]+" von "+total+" = "+fmtAT(counts[maxIdx]/total*100)+" % – die größte relative Häufigkeit.";
   }
   return ex;
 }
@@ -3618,16 +3621,16 @@ function genKreisdiagramm(diff){
   // Wandern: Höhenmeter (sehr österreichisch!)
   function genTextaufgabeWandern(diff){
     diff = diff || 2;
-    var start = rand(400, 1800);
     var hoehen = diff===1?rand(100,400):(diff===3?rand(500,1200):rand(150,900));
-    var ziel = start + hoehen;
+    // Gipfelhöhe: Österreichischer Alpenverein, 3000er-Liste (Großglockner 3798 m).
+    var ziel = 3798;
+    var start = ziel - hoehen;
     var strecke = diff===1?rand(2,6):(diff===3?rand(6,18):rand(2,12));
     var ex = baseEx("textaufgabe","textaufgabe");
     var name1 = choice(AUSTRIA.vornamen);
     var name2 = choice(AUSTRIA.vornamen);
-    var berg = choice(["Hochkönig","Großglockner","Dachstein","Rax","Schneeberg","Wilder Kaiser","Großer Priel"]);
-    ex.question = name1+" und "+name2+" wandern in den "+berg+". Sie starten auf "+start+" m Seehöhe und erreichen das Gipfelkreuz auf "+ziel+" m Seehöhe. Sie wandern dafür "+strecke+" km. Wie viele Höhenmeter haben sie überwunden?";
-    ex.hint = "Höhenmeter = Gipfelhöhe − Startshöhe. (Die Wanderstrecke in km ist hier nicht gefragt.)";
+    ex.question = name1+" und "+name2+" steigen auf den Großglockner. In dieser vereinfachten Rechenaufgabe starten sie auf "+start+" m Seehöhe und erreichen den Gipfel auf "+ziel+" m Seehöhe. Ihre Strecke beträgt "+strecke+" km. Wie groß ist der Höhenunterschied zwischen Start und Gipfel?";
+    ex.hint = "Höhenunterschied = Gipfelhöhe − Starthöhe. (Die Strecke in km ist hier nicht gefragt.)";
     ex.svg=austriaMapSVG({city:"Innsbruck", icon:"🥾", label:"Wandern", color:"#4A7FD6"});
     ex.badge="Alltag · Wandern"; ex.badgeColor=COLORS.textaufgabe.main;
     ex.inputType="number"; ex.unit="m";
@@ -3731,12 +3734,11 @@ function genKreisdiagramm(diff){
     diff = diff || 2;
     var name = choice(AUSTRIA.vornamen);
     var name2 = choice(AUSTRIA.vornamen);
-    var berg = choice(["Rax","Schneeberg","Hochkönig","Dachstein","Großer Pyhrgas"]);
     var startHoehe = rand(700, 1400);
     var zielHoehe = startHoehe + (diff===1?rand(100,400):(diff===3?rand(500,1200):rand(300,800)));
     var hoehenmeter = zielHoehe - startHoehe;
     var ex = baseEx("textaufgabe","textaufgabe");
-    ex.question = name+" und "+name2+" wandern am Wandertag auf den "+berg+". Sie starten auf "+startHoehe+" m Seehöhe und erreichen den Gipfel auf "+zielHoehe+" m Seehöhe. Wie viele Höhenmeter überwinden sie?";
+    ex.question = name+" und "+name2+" wandern in einer fiktiven Aufgabe auf einen Berg. Sie starten auf "+startHoehe+" m Seehöhe und erreichen den Gipfel auf "+zielHoehe+" m Seehöhe. Wie groß ist der Höhenunterschied zwischen Start und Gipfel?";
     ex.hint = "Höhenmeter = Gipfelhöhe − Starthöhe.";
     ex.svg=austriaMapSVG({city:"Graz", icon:"🏔️", label:"Wandertag", color:"#F2A93B"});
     ex.badge="Alltag · Wandertag"; ex.badgeColor=COLORS.textaufgabe.main;
@@ -3752,11 +3754,11 @@ function genKreisdiagramm(diff){
     var name = choice(AUSTRIA.vornamen);
     var produktSingular = choice(AUSTRIA.produkte);
     var produktPlural   = AUSTRIA.produktePlural[produktSingular] || produktSingular+"e";
-    var produktAnzeige  = anzahlBenoetigt > 1 ? produktPlural : produktSingular;
     var preis = (diff===1?rand(10,40):(diff===3?rand(60,150):rand(20,80))) / 10; // 1,00 - 15,00 €
     var nenner = diff===1?choice([2,5]):(diff===3?choice([4,8,10]):choice([2, 4, 5, 10]));
     var zaehler = rand(1, nenner-1);
     var anzahlBenoetigt = nenner; // z.B. 5 Hefte
+    var produktAnzeige  = anzahlBenoetigt > 1 ? produktPlural : produktSingular;
     var anzahlGekauft = (anzahlBenoetigt * zaehler) / nenner;
     if(anzahlGekauft !== Math.round(anzahlGekauft)) return genTextaufgabeSchulheft();
     var anzahlBezahlt = anzahlBenoetigt - anzahlGekauft; // geschenkt bekommen
@@ -4035,18 +4037,18 @@ function genKreisdiagramm(diff){
         : "P liegt auf einer Seite der Geraden g (P liegt nicht auf g)";
       var falsch = aufG ? [
         "P liegt auf einer Seite der Geraden g (P liegt nicht auf g)",
-        "P und g haben keinen gemeinsamen Punkt",
+        "P liegt nicht auf der Geraden g",
         "P liegt doppelt so weit von g entfernt wie die halbe Strecke PQ"
       ] : [
         "P liegt genau auf der Geraden g",
-        "P und g haben keinen gemeinsamen Punkt",
+        "P liegt auf beiden Seiten der Geraden zugleich",
         "g und P schneiden sich in zwei Punkten"
       ];
       ex.choices = shuffle([korrekt].concat(shuffle(falsch).slice(0,2)));
       ex.correctIndex = ex.choices.indexOf(korrekt);
       ex.answer = ex.choices[ex.correctIndex];
-      ex.explanation = "Richtig ist: "+korrekt+". Es gibt drei moegliche Lagen: Der Punkt P liegt genau auf der Geraden g, P liegt auf einer Seite von g oder P hat mit g ueberhaupt keinen gemeinsamen Punkt (g waere dann eine Punktgerade zu P). "+(aufG ? "In dieser Zeichnung liegt P genau auf g – P gehoert also zu g." : "In dieser Zeichnung liegt P oberhalb der Geraden g, also auf einer Seite von g, aber nicht auf g selbst.") + " Wichtig: Eine Gerade, die nicht parallel zu g ist, schneidet g zwar genau einmal, aber das heisst noch nicht, dass P auf g liegt – P liegt auf g nur, wenn der Schnittpunkt genau P ist.";
-      ex.tips = ["Drei Lagen: P auf g · P neben g · P und g schneiden sich nicht (parallel). Zeichne g durch P: schneidet die Gerade genau P, liegt P auf g.",
+      ex.explanation = "Richtig ist: "+korrekt+". Ein Punkt liegt entweder auf der Geraden oder nicht auf ihr. Liegt er nicht auf ihr, befindet er sich in einer der beiden Halbebenen. "+(aufG ? "Hier gehört P zur Geraden g." : "Hier liegt P oberhalb von g und gehört nicht zu g.");
+      ex.tips = ["Prüfe, ob P direkt auf der Geraden liegt. Andernfalls liegt P in einer der beiden Halbebenen.",
                  "Merke: Zwei verschiedene Geraden schneiden sich in hoechstens einem Punkt. Schneiden sie sich in keinem, sind sie parallel."];
       return ex;
     }
